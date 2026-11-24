@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Lsp;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\BrowserKit\Cookie;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -11,6 +12,8 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 abstract class AbstractLspWebTestCase extends WebTestCase
 {
+    private const TEST_LOGINS = ['lsptest', 'otheruser'];
+
     protected KernelBrowser $client;
     protected Connection $connection;
 
@@ -19,23 +22,34 @@ abstract class AbstractLspWebTestCase extends WebTestCase
         $this->client = static::createClient();
         $this->connection = $this->client->getContainer()->get(Connection::class);
 
-        $this->connection->executeStatement('DELETE FROM users WHERE login = :login', ['login' => 'lsptest']);
-        $this->connection->executeStatement('DELETE FROM users WHERE login = :login', ['login' => 'otheruser']);
+        $this->removeTestUsers();
         $this->connection->executeStatement(
-            'INSERT INTO users (login, password, realname, is_admin, loginFailureCount) VALUES (:login, :sha1, :realname, 0, 0)',
+            'INSERT INTO users (login, password, realname, is_admin) VALUES (:login, :sha1, :realname, 0)',
             ['login' => 'lsptest', 'sha1' => sha1('lsptestpass'), 'realname' => 'LSP Test'],
         );
         $this->connection->executeStatement(
-            'INSERT INTO users (login, password, realname, is_admin, loginFailureCount) VALUES (:login, :sha1, :realname, 0, 0)',
+            'INSERT INTO users (login, password, realname, is_admin) VALUES (:login, :sha1, :realname, 0)',
             ['login' => 'otheruser', 'sha1' => sha1('otheruserpass'), 'realname' => 'Other User'],
         );
     }
 
     protected function tearDown(): void
     {
-        $this->connection->executeStatement('DELETE FROM users WHERE login = :login', ['login' => 'lsptest']);
-        $this->connection->executeStatement('DELETE FROM users WHERE login = :login', ['login' => 'otheruser']);
+        $this->removeTestUsers();
         parent::tearDown();
+    }
+
+    // Deleting a user would only unset the author of their files, comments and ratings
+    private function removeTestUsers(): void
+    {
+        $logins = ['logins' => self::TEST_LOGINS];
+        $types  = ['logins' => ArrayParameterType::STRING];
+        $userIds = 'SELECT id FROM users WHERE login IN (:logins)';
+
+        foreach (['comments', 'ratings', 'files'] as $table) {
+            $this->connection->executeStatement("DELETE FROM $table WHERE user_id IN ($userIds)", $logins, $types);
+        }
+        $this->connection->executeStatement('DELETE FROM users WHERE login IN (:logins)', $logins, $types);
     }
 
     protected function setSessionCaptcha(string $code): void
@@ -55,13 +69,13 @@ abstract class AbstractLspWebTestCase extends WebTestCase
         );
         $categoryId = (int) $this->connection->fetchOne('SELECT id FROM categories LIMIT 1');
         $subcategoryId = (int) $this->connection->fetchOne(
-            'SELECT id FROM subcategories WHERE category = :cat LIMIT 1',
+            'SELECT id FROM subcategories WHERE category_id = :cat LIMIT 1',
             ['cat' => $categoryId],
         );
         $licenseId = (int) $this->connection->fetchOne('SELECT id FROM licenses LIMIT 1');
 
         $this->connection->executeStatement(
-            'INSERT INTO files (filename, user_id, insert_date, update_date, category, subcategory, license_id, description, size, hash)
+            'INSERT INTO files (filename, user_id, created_at, updated_at, category_id, subcategory_id, license_id, description, size, hash)
              VALUES (:fn, :uid, NOW(), NOW(), :cat, :sub, :lic, :desc, 0, :hash)',
             [
                 'fn'   => 'lsptest-fixture-' . uniqid() . '.mmpz',
@@ -79,8 +93,6 @@ abstract class AbstractLspWebTestCase extends WebTestCase
 
     protected function deleteTestFile(int $fileId): void
     {
-        $this->connection->executeStatement('DELETE FROM comments WHERE file_id = :id', ['id' => $fileId]);
-        $this->connection->executeStatement('DELETE FROM ratings WHERE file_id = :id', ['id' => $fileId]);
         $this->connection->executeStatement('DELETE FROM files WHERE id = :id', ['id' => $fileId]);
     }
 
@@ -93,7 +105,7 @@ abstract class AbstractLspWebTestCase extends WebTestCase
             'SELECT categories.id AS cid, categories.name AS cname,
                     subcategories.id AS sid, subcategories.name AS sname
              FROM subcategories
-             INNER JOIN categories ON categories.id = subcategories.category
+             INNER JOIN categories ON categories.id = subcategories.category_id
              LIMIT 1',
         );
 

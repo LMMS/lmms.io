@@ -17,4 +17,10 @@ popd # !forum/cache
 
 popd # !"$(dirname $0)/../public"
 
+if ! php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration; then
+    trap - EXIT
+    echo 'Migration failed. Site stays in maintenance mode' >&2
+    exit 1
+fi
+
 popd # !"$(dirname $0)/../"

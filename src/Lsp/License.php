@@ -15,8 +15,8 @@ class License
     #[ORM\Column]
     private ?int $id = null;
 
-    #[ORM\Column(nullable: true)]
-    private ?string $name = null;
+    #[ORM\Column]
+    private string $name = '';
 
     #[ORM\Column(nullable: true)]
     private ?string $url = null;
@@ -28,6 +28,6 @@ class License
 
     public function getName(): string
     {
-        return (string) $this->name;
+        return $this->name;
     }
 }

@@ -20,7 +20,7 @@ final class PasswordMigrationTest extends WebTestCase
 
         $this->connection->executeStatement('DELETE FROM users WHERE login = :login', ['login' => 'migrationtest']);
         $this->connection->executeStatement(
-            'INSERT INTO users (login, password, realname, is_admin, loginFailureCount) VALUES (:login, :sha1, :realname, 0, 0)',
+            'INSERT INTO users (login, password, realname, is_admin) VALUES (:login, :sha1, :realname, 0)',
             ['login' => 'migrationtest', 'sha1' => sha1('oldpassword'), 'realname' => 'Migration Test'],
         );
     }

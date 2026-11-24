@@ -14,6 +14,7 @@
         "ext-zlib": "*",
         "doctrine/dbal": "^4.4",
         "doctrine/doctrine-bundle": "^2.19",
+        "doctrine/doctrine-migrations-bundle": "^3.7",
         "doctrine/orm": "^3.8",
         "league/commonmark": "^2.4",
         "mgargano/simplehtmldom": "^1.5",

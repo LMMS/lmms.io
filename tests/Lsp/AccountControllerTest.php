@@ -165,7 +165,7 @@ final class AccountControllerTest extends AbstractLspWebTestCase
         // (keyed per-username) for other tests.
         $login = 'throttle_' . bin2hex(random_bytes(4));
         $this->connection->executeStatement(
-            'INSERT INTO users (login, password, realname, is_admin, loginFailureCount) VALUES (:login, :sha1, :realname, 0, 0)',
+            'INSERT INTO users (login, password, realname, is_admin) VALUES (:login, :sha1, :realname, 0)',
             ['login' => $login, 'sha1' => sha1('correcthorse'), 'realname' => 'Throttle'],
         );
 

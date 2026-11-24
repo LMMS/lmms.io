@@ -21,7 +21,7 @@ final class ProjectRepository extends ServiceEntityRepository
     // Templates read these keys, so they keep the legacy column names
     private const ROW_SELECT = 'p.id, l.name AS license, p.size, u.realname, p.filename, u.login,
         c.name AS category, s.name AS subcategory,
-        p.downloads, p.insertDate AS insert_date, p.updateDate AS update_date, p.description,
+        p.downloads, p.createdAt AS insert_date, p.updatedAt AS update_date, p.description,
         (SELECT COUNT(cm.id) FROM ' . Comment::class . ' cm WHERE cm.project = p) AS comments,
         (SELECT COUNT(r1.id) FROM ' . Rating::class . ' r1 WHERE r1.project = p) AS rating_count,
         (SELECT COALESCE(AVG(r2.stars), 0) FROM ' . Rating::class . ' r2 WHERE r2.project = p) AS rating';
@@ -58,10 +58,10 @@ final class ProjectRepository extends ServiceEntityRepository
 
         match ($sort) {
             'downloads' => $qb
-                ->addSelect('p.downloads * p.downloads / (UNIX_TIMESTAMP(CURRENT_TIMESTAMP()) - UNIX_TIMESTAMP(p.insertDate)) AS HIDDEN popularity')
+                ->addSelect('p.downloads * p.downloads / (UNIX_TIMESTAMP(CURRENT_TIMESTAMP()) - UNIX_TIMESTAMP(p.createdAt)) AS HIDDEN popularity')
                 ->orderBy('popularity', $order),
             'rating'    => $qb->orderBy('rating', $order)->addOrderBy('rating_count', $order),
-            default     => $qb->orderBy('p.insertDate', $order),
+            default     => $qb->orderBy('p.createdAt', $order),
         };
 
         $rows = $qb
@@ -98,7 +98,7 @@ final class ProjectRepository extends ServiceEntityRepository
     {
         return $this->getEntityManager()->createQuery(
             'SELECT p.filename AS fname, p.hash, c.name AS catname, s.name AS subcatname,
-                p.size, p.updateDate AS date, u.login AS author
+                p.size, p.updatedAt AS date, u.login AS author
             FROM ' . Project::class . ' p
             JOIN p.category c
             JOIN p.subcategory s
@@ -140,12 +140,12 @@ final class ProjectRepository extends ServiceEntityRepository
     {
         return $this->getEntityManager()->createQuery(
             'SELECT u.realname, u.login, IDENTITY(cm.user) AS commentuser,
-                IDENTITY(p.user) AS fileuser, cm.date, cm.text
+                IDENTITY(p.user) AS fileuser, cm.createdAt AS date, cm.text
             FROM ' . Comment::class . ' cm
             JOIN cm.user u
             JOIN cm.project p
             WHERE cm.project = :fileId
-            ORDER BY cm.date',
+            ORDER BY cm.createdAt',
         )
             ->setParameter('fileId', $fileId)
             ->getArrayResult();
@@ -187,7 +187,7 @@ final class ProjectRepository extends ServiceEntityRepository
         }
 
         if ($userName !== '') {
-            $qb->andWhere('LOWER(u.login) = LOWER(:login)')
+            $qb->andWhere('u.login = :login')
                ->setParameter('login', $userName);
         }
 

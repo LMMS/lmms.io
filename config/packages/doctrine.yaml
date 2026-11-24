@@ -2,6 +2,8 @@ doctrine:
     dbal:
         url: '%env(resolve:DATABASE_URL)%'
         profiling_collect_backtrace: '%kernel.debug%'
+        # Archived by Version20261124080100
+        schema_filter: ~^(?!(comments|ratings)_orphaned$)~
 
     orm:
         enable_lazy_ghost_objects: true
@@ -9,7 +11,6 @@ doctrine:
         validate_xml_mapping: true
         naming_strategy: doctrine.orm.naming_strategy.underscore_number_aware
         auto_mapping: true
-        # Entities live next to the code that uses them rather than in src/Entity
         mappings:
             Lsp:
                 type: attribute

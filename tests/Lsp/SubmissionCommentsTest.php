@@ -58,7 +58,7 @@ final class SubmissionCommentsTest extends AbstractLspWebTestCase
         ], [], ['PHP_AUTH_USER' => 'lsptest', 'PHP_AUTH_PW' => 'lsptestpass']);
 
         self::assertSame('AT&T makes <great> music', $this->connection->fetchOne(
-            'SELECT text FROM comments WHERE user_id = (SELECT id FROM users WHERE login = :login) ORDER BY date DESC LIMIT 1',
+            'SELECT text FROM comments WHERE user_id = (SELECT id FROM users WHERE login = :login) ORDER BY created_at DESC LIMIT 1',
             ['login' => 'lsptest'],
         ));
     }
@@ -66,7 +66,7 @@ final class SubmissionCommentsTest extends AbstractLspWebTestCase
     public function testPrePortCommentWithDecodedEntitiesRendersCorrectly(): void
     {
         $this->connection->executeStatement(
-            'INSERT INTO comments (user_id, file_id, text, date)
+            'INSERT INTO comments (user_id, file_id, text, created_at)
              VALUES ((SELECT id FROM users WHERE login = :login), :fid, :text, NOW())',
             ['login' => 'lsptest', 'fid' => $this->testFileId, 'text' => 'AT&T makes <great> music'],
         );

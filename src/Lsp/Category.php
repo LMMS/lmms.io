@@ -15,8 +15,8 @@ class Category
     #[ORM\Column]
     private ?int $id = null;
 
-    #[ORM\Column(nullable: true)]
-    private ?string $name = null;
+    #[ORM\Column]
+    private string $name = '';
 
     public function getId(): ?int
     {
@@ -25,6 +25,6 @@ class Category
 
     public function getName(): string
     {
-        return (string) $this->name;
+        return $this->name;
     }
 }

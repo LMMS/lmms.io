@@ -114,3 +114,20 @@ With Nginx:
   try_files $uri $uri/ /index.php?$args;
  }
 ```
+
+### Database
+
+The Sharing Platform needs MariaDB. `compose.yml` starts one with the credentials `.env` expects:
+
+```bash
+docker compose up -d
+php bin/console doctrine:migrations:migrate
+```
+
+Schema changes are Doctrine migrations in `migrations/`: change the entities, then run `php bin/console doctrine:migrations:diff` and review what it generates. Deploys apply new migrations automatically.
+
+To get an admin user, register at `/lsp/register`, then:
+
+```sql
+UPDATE users SET is_admin = 1 WHERE login = 'your-login';
+```

@@ -21,17 +21,9 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
         parent::__construct($registry, User::class);
     }
 
-    /**
-     * Logins are matched case-insensitively, as they always have been.
-     */
     public function loadUserByIdentifier(string $identifier): ?User
     {
-        return $this->createQueryBuilder('u')
-            ->where('LOWER(u.login) = LOWER(:login)')
-            ->setParameter('login', $identifier)
-            ->setMaxResults(1)
-            ->getQuery()
-            ->getOneOrNullResult();
+        return $this->findOneBy(['login' => $identifier]);
     }
 
     public function loginExists(string $login): bool

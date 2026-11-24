@@ -17,21 +17,24 @@ class Comment
     #[ORM\Column]
     private ?int $id = null;
 
-    #[ORM\Column]
-    private \DateTimeImmutable $date;
+    #[ORM\Column(options: ['default' => 'CURRENT_TIMESTAMP'])]
+    private \DateTimeImmutable $createdAt;
+
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(onDelete: 'SET NULL')]
+    private ?User $user;
 
     public function __construct(
         #[ORM\ManyToOne]
-        #[ORM\JoinColumn(name: 'file_id', nullable: false)]
+        #[ORM\JoinColumn(name: 'file_id', nullable: false, onDelete: 'CASCADE')]
         private Project $project,
 
-        #[ORM\ManyToOne]
-        #[ORM\JoinColumn(nullable: false)]
-        private User $user,
+        User $user,
 
-        #[ORM\Column(type: 'text')]
+        #[ORM\Column(type: 'text', length: 65535)]
         private string $text,
     ) {
-        $this->date = new \DateTimeImmutable();
+        $this->user = $user;
+        $this->createdAt = new \DateTimeImmutable();
     }
 }

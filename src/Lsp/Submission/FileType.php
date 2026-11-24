@@ -20,6 +20,6 @@ class FileType
     private string $extension = '';
 
     #[ORM\ManyToOne]
-    #[ORM\JoinColumn(name: 'category', nullable: false)]
+    #[ORM\JoinColumn(nullable: false)]
     private Category $category;
 }

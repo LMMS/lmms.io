@@ -24,7 +24,7 @@ final class UserProviderTest extends KernelTestCase
 
         $this->connection->executeStatement('DELETE FROM users WHERE login = :login', ['login' => 'testuser']);
         $this->connection->executeStatement(
-            'INSERT INTO users (login, password, realname, is_admin, loginFailureCount) VALUES (:login, :sha1, :realname, 0, 0)',
+            'INSERT INTO users (login, password, realname, is_admin) VALUES (:login, :sha1, :realname, 0)',
             [
                 'login' => 'testuser',
                 'sha1' => sha1('secret'),

@@ -16,7 +16,7 @@ class Subcategory
     private ?int $id = null;
 
     #[ORM\ManyToOne]
-    #[ORM\JoinColumn(name: 'category', nullable: false)]
+    #[ORM\JoinColumn(nullable: false)]
     private Category $category;
 
     #[ORM\Column]

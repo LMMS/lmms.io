@@ -18,12 +18,11 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column]
     private ?int $id = null;
 
-    // Unused since the Symfony port, but NOT NULL without a default
-    #[ORM\Column(name: 'loginFailureCount')]
-    private int $loginFailureCount = 0;
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $createdAt;
 
     public function __construct(
-        #[ORM\Column(length: 20)]
+        #[ORM\Column(length: 20, unique: true)]
         private string $login,
 
         #[ORM\Column]
@@ -32,9 +31,11 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         #[ORM\Column(nullable: true)]
         private ?string $realname = null,
 
-        #[ORM\Column(nullable: true)]
-        private ?bool $isAdmin = false,
-    ) {}
+        #[ORM\Column(options: ['default' => false])]
+        private bool $isAdmin = false,
+    ) {
+        $this->createdAt = new \DateTimeImmutable();
+    }
 
     public function getId(): ?int
     {
@@ -68,7 +69,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     public function isAdmin(): bool
     {
-        return $this->isAdmin === true;
+        return $this->isAdmin;
     }
 
     public function getRoles(): array

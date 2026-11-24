@@ -15,6 +15,10 @@ use Doctrine\ORM\Mapping as ORM;
  */
 #[ORM\Entity(repositoryClass: ProjectRepository::class)]
 #[ORM\Table(name: 'files')]
+#[ORM\Index(columns: ['created_at'])]
+#[ORM\Index(columns: ['category_id', 'created_at'])]
+#[ORM\Index(columns: ['category_id', 'subcategory_id', 'created_at'])]
+#[ORM\Index(columns: ['hash'])]
 class Project
 {
     #[ORM\Id]
@@ -22,38 +26,38 @@ class Project
     #[ORM\Column]
     private ?int $id = null;
 
+    // NULL where the old upload code failed to look them up
     #[ORM\ManyToOne]
-    #[ORM\JoinColumn(name: 'category', nullable: false)]
-    private Category $category;
+    private ?Category $category;
 
     #[ORM\ManyToOne]
-    #[ORM\JoinColumn(name: 'subcategory', nullable: false)]
-    private Subcategory $subcategory;
+    private ?Subcategory $subcategory;
+
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(onDelete: 'SET NULL')]
+    private ?User $user;
+
+    #[ORM\ManyToOne]
+    private ?License $license;
+
+    #[ORM\Column(nullable: true, options: ['default' => 'CURRENT_TIMESTAMP'])]
+    private ?\DateTimeImmutable $createdAt;
 
     #[ORM\Column(nullable: true)]
-    private ?\DateTimeImmutable $insertDate;
+    private ?\DateTimeImmutable $updatedAt;
 
-    #[ORM\Column(nullable: true)]
-    private ?\DateTimeImmutable $updateDate;
-
-    #[ORM\Column]
+    #[ORM\Column(options: ['default' => 0])]
     private int $downloads = 0;
 
     public function __construct(
         #[ORM\Column]
         private string $filename,
 
-        #[ORM\ManyToOne]
-        #[ORM\JoinColumn(nullable: false)]
-        private User $user,
-
+        User $user,
         Subcategory $subcategory,
+        License $license,
 
-        #[ORM\ManyToOne]
-        #[ORM\JoinColumn(nullable: false)]
-        private License $license,
-
-        #[ORM\Column(type: 'text', nullable: true)]
+        #[ORM\Column(type: 'text', length: 65535, nullable: true)]
         private ?string $description,
 
         #[ORM\Column]
@@ -62,8 +66,10 @@ class Project
         #[ORM\Column(length: 40)]
         private string $hash,
     ) {
+        $this->user    = $user;
+        $this->license = $license;
         $this->setSubcategory($subcategory);
-        $this->insertDate = $this->updateDate = new \DateTimeImmutable();
+        $this->createdAt = $this->updatedAt = new \DateTimeImmutable();
     }
 
     public function getId(): ?int
@@ -81,17 +87,17 @@ class Project
         return $this->description;
     }
 
-    public function getCategory(): Category
+    public function getCategory(): ?Category
     {
         return $this->category;
     }
 
-    public function getSubcategory(): Subcategory
+    public function getSubcategory(): ?Subcategory
     {
         return $this->subcategory;
     }
 
-    public function getLicense(): License
+    public function getLicense(): ?License
     {
         return $this->license;
     }
@@ -111,12 +117,12 @@ class Project
         $this->setSubcategory($subcategory);
         $this->license     = $license;
         $this->description = $description;
-        $this->updateDate  = new \DateTimeImmutable();
+        $this->updatedAt   = new \DateTimeImmutable();
     }
 
     public function isOwnedBy(User $user): bool
     {
-        return $this->user->getId() === $user->getId();
+        return $this->user?->getId() === $user->getId();
     }
 
     public function canBeEditedBy(User $user): bool

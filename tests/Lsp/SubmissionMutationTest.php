@@ -127,11 +127,11 @@ final class SubmissionMutationTest extends AbstractLspWebTestCase
         self::assertResponseRedirects('/lsp/' . $fileId);
 
         $row = $this->connection->fetchAssociative(
-            'SELECT category, subcategory, license_id, description FROM files WHERE id = :id',
+            'SELECT category_id, subcategory_id, license_id, description FROM files WHERE id = :id',
             ['id' => $fileId],
         );
-        self::assertSame($categoryId, (int) $row['category']);
-        self::assertSame($subcategoryId, (int) $row['subcategory']);
+        self::assertSame($categoryId, (int) $row['category_id']);
+        self::assertSame($subcategoryId, (int) $row['subcategory_id']);
         self::assertSame($licenseId, (int) $row['license_id']);
         self::assertSame('Updated description', $row['description']);
 
@@ -166,7 +166,7 @@ final class SubmissionMutationTest extends AbstractLspWebTestCase
             ['login' => 'lsptest'],
         );
         $this->connection->executeStatement(
-            'INSERT INTO comments (user_id, file_id, text, date) VALUES (:uid, :fid, :text, NOW())',
+            'INSERT INTO comments (user_id, file_id, text, created_at) VALUES (:uid, :fid, :text, NOW())',
             ['uid' => $userId, 'fid' => $fileId, 'text' => 'hi'],
         );
         $this->connection->executeStatement(

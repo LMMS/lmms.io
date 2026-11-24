@@ -162,16 +162,18 @@ final class SubmissionController extends AbstractLspController
             return $this->redirectToRoute('lsp_show', ['id' => $id]);
         }
 
-        $ext = $this->fileTypes->extensionOf($project->getFilename());
+        $ext         = $this->fileTypes->extensionOf($project->getFilename());
+        $category    = $project->getCategory()?->getName() ?? '';
+        $subcategory = $project->getSubcategory()?->getName() ?? '';
 
         return $this->render('lsp/edit_file.twig', [
-            ...$this->categoryNav($project->getCategory()->getName(), $project->getSubcategory()->getName()),
+            ...$this->categoryNav($category, $subcategory),
             'titles'            => ['Edit', $project->getFilename()],
             'form_action'       => '/lsp/edit/' . $id,
             'categories'        => $this->fileTypes->categoriesFor($ext),
-            'selected_category' => $project->getCategory()->getName() . ' - ' . $project->getSubcategory()->getName(),
+            'selected_category' => $category . ' - ' . $subcategory,
             'licenses'          => $this->fileTypes->licenses(),
-            'selected_license'  => $project->getLicense()->getName(),
+            'selected_license'  => $project->getLicense()?->getName() ?? '',
             'file_id'           => $id,
             'fn'                => $project->getFilename(),
             'tmpname'           => null,

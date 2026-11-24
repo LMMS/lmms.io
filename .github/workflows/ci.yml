@@ -52,11 +52,8 @@ jobs:
       - name: Install importmap vendor assets
         run: php bin/console importmap:install
 
-      - name: Seed schema
-        run: |
-          for f in dev/sql/*.sql; do
-            mysql -h 127.0.0.1 -u someuser -pP@SSW0RD somedatabase_test < "$f"
-          done
+      - name: Migrate database
+        run: php bin/console doctrine:migrations:migrate --no-interaction --env=test
 
       - name: Run tests
         run: bin/phpunit

@@ -10,6 +10,7 @@ use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: RatingRepository::class)]
 #[ORM\Table(name: 'ratings')]
+#[ORM\UniqueConstraint(columns: ['file_id', 'user_id'])]
 class Rating
 {
     #[ORM\Id]
@@ -17,18 +18,22 @@ class Rating
     #[ORM\Column]
     private ?int $id = null;
 
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(onDelete: 'SET NULL')]
+    private ?User $user;
+
     public function __construct(
         #[ORM\ManyToOne]
-        #[ORM\JoinColumn(name: 'file_id', nullable: false)]
+        #[ORM\JoinColumn(name: 'file_id', nullable: false, onDelete: 'CASCADE')]
         private Project $project,
 
-        #[ORM\ManyToOne]
-        #[ORM\JoinColumn(nullable: false)]
-        private User $user,
+        User $user,
 
         #[ORM\Column(type: 'smallint')]
         private int $stars,
-    ) {}
+    ) {
+        $this->user = $user;
+    }
 
     public function getStars(): int
     {

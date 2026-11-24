@@ -12,7 +12,6 @@ services:
     ports:
       - "3306:3306"
     volumes:
-      - ./dev/sql:/docker-entrypoint-initdb.d:ro
       - lsp-db:/var/lib/mysql
 
 volumes:
