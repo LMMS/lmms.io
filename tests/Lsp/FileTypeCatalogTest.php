@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Lsp;
 
 use App\Lsp\Submission\FileTypeCatalog;
-use Doctrine\DBAL\Connection;
+use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -14,7 +14,7 @@ final class FileTypeCatalogTest extends TestCase
     #[DataProvider('extensionProvider')]
     public function testExtensionOf(string $filename, string $expected): void
     {
-        $catalog = new FileTypeCatalog($this->createMock(Connection::class));
+        $catalog = new FileTypeCatalog($this->createMock(EntityManagerInterface::class));
 
         self::assertSame($expected, $catalog->extensionOf($filename));
     }

@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace App\Lsp\Download;
 
+use App\Lsp\Project\Project;
+use App\Lsp\Project\ProjectRepository;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\ResponseHeaderBag;
 
 final class DownloadService
 {
     public function __construct(
-        private readonly DownloadRepository $downloads,
+        private readonly ProjectRepository $projects,
         private readonly string $lspDataDir,
     ) {}
 
@@ -21,13 +23,9 @@ final class DownloadService
      */
     public function serveById(int $id, bool $countDownload): ?BinaryFileResponse
     {
-        $filename = $this->downloads->findFilenameById($id);
+        $project = $this->projects->find($id);
 
-        if ($filename === null) {
-            return null;
-        }
-
-        return $this->build($id, $filename, $countDownload);
+        return $project !== null ? $this->build($project, $countDownload) : null;
     }
 
     /**
@@ -37,29 +35,25 @@ final class DownloadService
      */
     public function serveByHash(string $hash, bool $countDownload): ?BinaryFileResponse
     {
-        $row = $this->downloads->findByHash($hash);
+        $project = $this->projects->findOneByHash($hash);
 
-        if ($row === null) {
-            return null;
-        }
-
-        return $this->build($row['id'], $row['filename'], $countDownload);
+        return $project !== null ? $this->build($project, $countDownload) : null;
     }
 
-    private function build(int $id, string $filename, bool $countDownload): ?BinaryFileResponse
+    private function build(Project $project, bool $countDownload): ?BinaryFileResponse
     {
-        $path = $this->lspDataDir . '/' . $id;
+        $path = $this->lspDataDir . '/' . $project->getId();
 
         if (!file_exists($path)) {
             return null;
         }
 
         if ($countDownload) {
-            $this->downloads->incrementCounter($id);
+            $this->projects->incrementDownloads($project);
         }
 
         $response = new BinaryFileResponse($path);
-        $response->setContentDisposition(ResponseHeaderBag::DISPOSITION_ATTACHMENT, $filename);
+        $response->setContentDisposition(ResponseHeaderBag::DISPOSITION_ATTACHMENT, $project->getFilename());
 
         return $response;
     }

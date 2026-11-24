@@ -8,7 +8,6 @@ use App\Lsp\Account\AccountService;
 use App\Lsp\Account\RegistrationAttempt;
 use App\Lsp\Account\SettingsUpdate;
 use App\Lsp\CategoryRepository;
-use App\Lsp\UserRepository;
 use App\Security\User;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -19,7 +18,6 @@ final class AccountController extends AbstractLspController
     public function __construct(
         CategoryRepository $categories,
         private readonly AccountService $accounts,
-        private readonly UserRepository $users,
     ) {
         parent::__construct($categories);
     }
@@ -29,11 +27,10 @@ final class AccountController extends AbstractLspController
     {
         /** @var User $user */
         $user = $this->getUser();
-        $login = $user->getUserIdentifier();
 
         if ($request->request->get('settings') === 'apply') {
             $update = SettingsUpdate::fromRequest($request);
-            $error  = $this->accounts->updateSettings($login, $update);
+            $error  = $this->accounts->updateSettings($user, $update);
 
             if ($error !== null) {
                 return $this->render('lsp/user_settings.twig', [
@@ -57,7 +54,7 @@ final class AccountController extends AbstractLspController
 
         return $this->render('lsp/user_settings.twig', [
             ...$this->categoryNav(),
-            'realname' => $this->users->getRealname($login),
+            'realname' => $user->getRealname() ?? '',
             'error'    => null,
         ]);
     }

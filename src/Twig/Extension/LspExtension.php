@@ -29,13 +29,13 @@ final class LspExtension extends AbstractExtension
     }
 
     /** "3 days ago" for a database timestamp; "just now" under a minute */
-    public function ago(?string $date): string
+    public function ago(\DateTimeInterface|string|null $date): string
     {
         if ($date === null || $date === '') {
             return '';
         }
 
-        $seconds = time() - strtotime($date);
+        $seconds = time() - ($date instanceof \DateTimeInterface ? $date->getTimestamp() : strtotime($date));
 
         foreach (self::UNITS as $unit => $length) {
             $amount = intdiv($seconds, $length);

@@ -12,7 +12,8 @@ security:
 
     providers:
         lsp_users:
-            id: App\Security\UserProvider
+            entity:
+                class: App\Security\User
 
     firewalls:
         dev:

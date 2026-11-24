@@ -5,21 +5,22 @@ declare(strict_types=1);
 namespace App\Tests\Security;
 
 use App\Security\User;
-use App\Security\UserProvider;
 use Doctrine\DBAL\Connection;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Security\Core\Exception\UserNotFoundException;
+use Symfony\Component\Security\Core\User\UserProviderInterface;
 
 final class UserProviderTest extends KernelTestCase
 {
     private Connection $connection;
-    private UserProvider $provider;
+    private UserProviderInterface $provider;
 
     protected function setUp(): void
     {
         self::bootKernel();
         $this->connection = self::getContainer()->get(Connection::class);
-        $this->provider = self::getContainer()->get(UserProvider::class);
+        $this->provider = self::getContainer()->get('security.user.provider.concrete.lsp_users');
 
         $this->connection->executeStatement('DELETE FROM users WHERE login = :login', ['login' => 'testuser']);
         $this->connection->executeStatement(
@@ -62,10 +63,18 @@ final class UserProviderTest extends KernelTestCase
 
     public function testRefreshUser(): void
     {
-        $stale = new User(999, 'testuser', 'oldhash', false);
-        $fresh = $this->provider->refreshUser($stale);
+        $user = $this->provider->loadUserByIdentifier('testuser');
+        $this->connection->executeStatement(
+            'UPDATE users SET realname = :realname WHERE login = :login',
+            ['realname' => 'Renamed', 'login' => 'testuser'],
+        );
+        // Like a new request, where the session's user isn't in the identity map
+        self::getContainer()->get(EntityManagerInterface::class)->clear();
+
+        $fresh = $this->provider->refreshUser($user);
 
         self::assertSame('testuser', $fresh->getUserIdentifier());
+        self::assertSame('Renamed', $fresh->getRealname());
     }
 
     public function testSupportsUser(): void

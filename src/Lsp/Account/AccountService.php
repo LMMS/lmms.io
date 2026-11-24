@@ -43,12 +43,12 @@ final class AccountService
             return $error;
         }
 
-        $this->users->insert($attempt->login, $attempt->realname, $this->hash($attempt->password));
+        $this->users->save(new User($attempt->login, $this->hash($attempt->password), $attempt->realname));
 
         return null;
     }
 
-    public function updateSettings(string $login, SettingsUpdate $update): ?string
+    public function updateSettings(User $user, SettingsUpdate $update): ?string
     {
         $error = match (true) {
             $update->password !== $update->passwordConfirmation
@@ -62,11 +62,13 @@ final class AccountService
             return $error;
         }
 
-        $this->users->updateProfile($login, $update->realname);
+        $user->setRealname($update->realname);
 
         if ($update->password !== '') {
-            $this->users->updatePassword($login, $this->hash($update->password));
+            $user->setPassword($this->hash($update->password));
         }
+
+        $this->users->save($user);
 
         return null;
     }

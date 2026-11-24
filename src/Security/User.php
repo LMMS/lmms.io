@@ -4,19 +4,39 @@ declare(strict_types=1);
 
 namespace App\Security;
 
+use App\Lsp\UserRepository;
+use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 
-final class User implements UserInterface, PasswordAuthenticatedUserInterface
+#[ORM\Entity(repositoryClass: UserRepository::class)]
+#[ORM\Table(name: 'users')]
+class User implements UserInterface, PasswordAuthenticatedUserInterface
 {
+    #[ORM\Id]
+    #[ORM\GeneratedValue]
+    #[ORM\Column]
+    private ?int $id = null;
+
+    // Unused since the Symfony port, but NOT NULL without a default
+    #[ORM\Column(name: 'loginFailureCount')]
+    private int $loginFailureCount = 0;
+
     public function __construct(
-        private readonly int $id,
-        private readonly string $login,
+        #[ORM\Column(length: 20)]
+        private string $login,
+
+        #[ORM\Column]
         private string $password,
-        private readonly bool $isAdmin,
+
+        #[ORM\Column(nullable: true)]
+        private ?string $realname = null,
+
+        #[ORM\Column(nullable: true)]
+        private ?bool $isAdmin = false,
     ) {}
 
-    public function getId(): int
+    public function getId(): ?int
     {
         return $this->id;
     }
@@ -36,10 +56,25 @@ final class User implements UserInterface, PasswordAuthenticatedUserInterface
         $this->password = $passwordHash;
     }
 
+    public function getRealname(): ?string
+    {
+        return $this->realname;
+    }
+
+    public function setRealname(?string $realname): void
+    {
+        $this->realname = $realname;
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->isAdmin === true;
+    }
+
     public function getRoles(): array
     {
         $roles = ['ROLE_USER'];
-        if ($this->isAdmin) {
+        if ($this->isAdmin()) {
             $roles[] = 'ROLE_ADMIN';
         }
 

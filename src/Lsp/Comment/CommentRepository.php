@@ -4,17 +4,24 @@ declare(strict_types=1);
 
 namespace App\Lsp\Comment;
 
-use Doctrine\DBAL\Connection;
+use App\Lsp\Project\Project;
+use App\Security\User;
+use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\Persistence\ManagerRegistry;
 
-final class CommentRepository
+/**
+ * @extends ServiceEntityRepository<Comment>
+ */
+final class CommentRepository extends ServiceEntityRepository
 {
-    public function __construct(private readonly Connection $connection) {}
-
-    public function add(int $fileId, int $userId, string $text): void
+    public function __construct(ManagerRegistry $registry)
     {
-        $this->connection->executeStatement(
-            'INSERT INTO comments (user_id, file_id, text) VALUES (:userId, :fileId, :text)',
-            ['userId' => $userId, 'fileId' => $fileId, 'text' => $text],
-        );
+        parent::__construct($registry, Comment::class);
+    }
+
+    public function add(Project $project, User $user, string $text): void
+    {
+        $this->getEntityManager()->persist(new Comment($project, $user, $text));
+        $this->getEntityManager()->flush();
     }
 }

@@ -8,11 +8,10 @@ use App\Lsp\Submission\DraftStorage;
 use App\Lsp\Submission\FileTypeCatalog;
 use App\Lsp\Submission\InvalidDraftSubmissionException;
 use App\Lsp\Submission\UnsupportedFileTypeException;
-use Doctrine\DBAL\Connection;
-use PHPUnit\Framework\TestCase;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 
-final class DraftStorageTest extends TestCase
+final class DraftStorageTest extends KernelTestCase
 {
     private string $dir;
 
@@ -24,24 +23,23 @@ final class DraftStorageTest extends TestCase
 
     protected function tearDown(): void
     {
+        parent::tearDown();
+
         foreach (glob($this->dir . '/*') ?: [] as $f) {
             unlink($f);
         }
         rmdir($this->dir);
     }
 
-    private function catalog(array $permittedExtensions): FileTypeCatalog
+    /**
+     * The catalog reads the seeded `filetypes` table, where .mmpz is allowed
+     * and .exe is not.
+     */
+    private function catalog(): FileTypeCatalog
     {
-        $connection = $this->createMock(Connection::class);
-        $connection->method('fetchAllAssociative')->willReturnCallback(
-            static fn (string $sql, array $params) =>
-                in_array(strtolower($params['ext']), array_map('strtolower', $permittedExtensions), true)
-                    ? [['value' => 'Projects - Songs']]
-                    : []
-        );
-        $connection->method('fetchFirstColumn')->willReturn($permittedExtensions);
+        self::bootKernel();
 
-        return new FileTypeCatalog($connection);
+        return self::getContainer()->get(FileTypeCatalog::class);
     }
 
     private function uploadedFile(string $name, string $contents): UploadedFile
@@ -54,7 +52,7 @@ final class DraftStorageTest extends TestCase
 
     public function testOpenStoresFileUnderRandomNameInDataDir(): void
     {
-        $storage = new DraftStorage($this->catalog(['.mmpz']), $this->dir);
+        $storage = new DraftStorage($this->catalog(), $this->dir);
         $upload = $this->uploadedFile('song.mmpz', 'fake-mmpz');
 
         $path = $storage->open($upload);
@@ -67,7 +65,7 @@ final class DraftStorageTest extends TestCase
 
     public function testOpenRejectsUnsupportedExtension(): void
     {
-        $storage = new DraftStorage($this->catalog(['.mmpz']), $this->dir);
+        $storage = new DraftStorage($this->catalog(), $this->dir);
         $upload = $this->uploadedFile('virus.exe', 'nope');
 
         $this->expectException(UnsupportedFileTypeException::class);
@@ -76,7 +74,7 @@ final class DraftStorageTest extends TestCase
 
     public function testAssertResumableAcceptsFileInDataDir(): void
     {
-        $storage = new DraftStorage($this->catalog([]), $this->dir);
+        $storage = new DraftStorage($this->catalog(), $this->dir);
         $path = $this->dir . '/legit';
         file_put_contents($path, 'x');
 
@@ -86,7 +84,7 @@ final class DraftStorageTest extends TestCase
 
     public function testAssertResumableRejectsPathTraversal(): void
     {
-        $storage = new DraftStorage($this->catalog([]), $this->dir);
+        $storage = new DraftStorage($this->catalog(), $this->dir);
 
         $this->expectException(InvalidDraftSubmissionException::class);
         $storage->assertResumable($this->dir . '/../etc/passwd');
@@ -94,7 +92,7 @@ final class DraftStorageTest extends TestCase
 
     public function testAssertResumableRejectsFileOutsideDataDir(): void
     {
-        $storage = new DraftStorage($this->catalog([]), $this->dir);
+        $storage = new DraftStorage($this->catalog(), $this->dir);
         $outside = sys_get_temp_dir() . '/lsp-outside-' . bin2hex(random_bytes(4));
         file_put_contents($outside, 'x');
 
@@ -108,7 +106,7 @@ final class DraftStorageTest extends TestCase
 
     public function testAssertResumableRejectsMissingFile(): void
     {
-        $storage = new DraftStorage($this->catalog([]), $this->dir);
+        $storage = new DraftStorage($this->catalog(), $this->dir);
 
         $this->expectException(InvalidDraftSubmissionException::class);
         $storage->assertResumable($this->dir . '/does-not-exist');
@@ -116,7 +114,7 @@ final class DraftStorageTest extends TestCase
 
     public function testHashReturnsSha1OfFile(): void
     {
-        $storage = new DraftStorage($this->catalog([]), $this->dir);
+        $storage = new DraftStorage($this->catalog(), $this->dir);
         $path = $this->dir . '/blob';
         file_put_contents($path, 'hello');
 
@@ -125,7 +123,7 @@ final class DraftStorageTest extends TestCase
 
     public function testPromoteToRenamesFile(): void
     {
-        $storage = new DraftStorage($this->catalog([]), $this->dir);
+        $storage = new DraftStorage($this->catalog(), $this->dir);
         $src = $this->dir . '/draft';
         $dst = $this->dir . '/42';
         file_put_contents($src, 'payload');

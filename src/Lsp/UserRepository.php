@@ -4,50 +4,54 @@ declare(strict_types=1);
 
 namespace App\Lsp;
 
-use Doctrine\DBAL\Connection;
+use App\Security\User;
+use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\Persistence\ManagerRegistry;
+use Symfony\Bridge\Doctrine\Security\User\UserLoaderInterface;
+use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
+use Symfony\Component\Security\Core\User\PasswordUpgraderInterface;
 
-final class UserRepository
+/**
+ * @extends ServiceEntityRepository<User>
+ */
+final class UserRepository extends ServiceEntityRepository implements UserLoaderInterface, PasswordUpgraderInterface
 {
-    public function __construct(private readonly Connection $connection) {}
+    public function __construct(ManagerRegistry $registry)
+    {
+        parent::__construct($registry, User::class);
+    }
+
+    /**
+     * Logins are matched case-insensitively, as they always have been.
+     */
+    public function loadUserByIdentifier(string $identifier): ?User
+    {
+        return $this->createQueryBuilder('u')
+            ->where('LOWER(u.login) = LOWER(:login)')
+            ->setParameter('login', $identifier)
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
 
     public function loginExists(string $login): bool
     {
-        return (bool) $this->connection->fetchOne(
-            'SELECT COUNT(*) FROM users WHERE LOWER(login) = LOWER(:login)',
-            ['login' => $login],
-        );
+        return $this->loadUserByIdentifier($login) !== null;
     }
 
-    public function getRealname(string $login): string
+    public function save(User $user): void
     {
-        return (string) $this->connection->fetchOne(
-            'SELECT realname FROM users WHERE LOWER(login) = LOWER(:login)',
-            ['login' => $login],
-        );
+        $this->getEntityManager()->persist($user);
+        $this->getEntityManager()->flush();
     }
 
-    public function insert(string $login, string $realname, string $passwordHash): void
+    public function upgradePassword(PasswordAuthenticatedUserInterface $user, string $newHashedPassword): void
     {
-        $this->connection->executeStatement(
-            'INSERT INTO users (login, realname, password, is_admin, loginFailureCount)
-            VALUES (:login, :realname, :password, 0, 0)',
-            ['login' => $login, 'realname' => $realname, 'password' => $passwordHash],
-        );
-    }
+        if (!$user instanceof User) {
+            return;
+        }
 
-    public function updateProfile(string $login, string $realname): void
-    {
-        $this->connection->executeStatement(
-            'UPDATE users SET realname = :realname WHERE LOWER(login) = LOWER(:login)',
-            ['realname' => $realname, 'login' => $login],
-        );
-    }
-
-    public function updatePassword(string $login, string $passwordHash): void
-    {
-        $this->connection->executeStatement(
-            'UPDATE users SET password = :password WHERE LOWER(login) = LOWER(:login)',
-            ['password' => $passwordHash, 'login' => $login],
-        );
+        $user->setPassword($newHashedPassword);
+        $this->save($user);
     }
 }

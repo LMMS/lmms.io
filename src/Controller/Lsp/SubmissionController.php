@@ -14,6 +14,7 @@ use App\Lsp\Rating\RatingRepository;
 use App\Lsp\Submission\DraftStorage;
 use App\Lsp\Submission\FileTypeCatalog;
 use App\Lsp\Submission\InvalidDraftSubmissionException;
+use App\Lsp\Submission\InvalidSubmissionException;
 use App\Lsp\Submission\ProjectSubmission;
 use App\Lsp\Submission\SubmissionMetadata;
 use App\Lsp\Submission\UnsupportedFileTypeException;
@@ -52,7 +53,7 @@ final class SubmissionController extends AbstractLspController
         }
 
         if ($project->canBeRatedBy($user)) {
-            $this->ratings->set($id, $user->getId(), $stars);
+            $this->ratings->set($project, $user, $stars);
         }
 
         return $this->redirectToRoute('lsp_show', ['id' => $id]);
@@ -77,13 +78,13 @@ final class SubmissionController extends AbstractLspController
                 return $this->render('lsp/add_comment.twig', [
                     ...$this->categoryNav(),
                     'file_id'   => $id,
-                    'file_name' => $project->filename,
-                    'titles'    => ['Comment', $project->filename],
+                    'file_name' => $project->getFilename(),
+                    'titles'    => ['Comment', $project->getFilename()],
                     'error'     => 'Please type a message.',
                 ]);
             }
 
-            $this->comments->add($id, $user->getId(), $text);
+            $this->comments->add($project, $user, $text);
 
             return $this->redirectToRoute('lsp_show', ['id' => $id]);
         }
@@ -91,8 +92,8 @@ final class SubmissionController extends AbstractLspController
         return $this->render('lsp/add_comment.twig', [
             ...$this->categoryNav(),
             'file_id'   => $id,
-            'file_name' => $project->filename,
-            'titles'    => ['Comment', $project->filename],
+            'file_name' => $project->getFilename(),
+            'titles'    => ['Comment', $project->getFilename()],
             'error'     => null,
         ]);
     }
@@ -114,7 +115,7 @@ final class SubmissionController extends AbstractLspController
         }
 
         if ($request->request->get('confirmation') === 'true') {
-            $this->projectDeletion->delete($id);
+            $this->projectDeletion->delete($project);
 
             return $this->render('lsp/message.twig', [
                 ...$this->categoryNav(),
@@ -130,7 +131,7 @@ final class SubmissionController extends AbstractLspController
 
         return $this->render('lsp/delete_file.twig', [
             ...$this->categoryNav(),
-            'file_name' => $project->filename,
+            'file_name' => $project->getFilename(),
             'file_id'   => $id,
         ]);
     }
@@ -152,27 +153,31 @@ final class SubmissionController extends AbstractLspController
         }
 
         if ($request->request->get('updateok') === 'OK') {
-            $this->projectEdit->apply($id, EditMetadata::fromRequest($request));
+            try {
+                $this->projectEdit->apply($project, EditMetadata::fromRequest($request));
+            } catch (InvalidSubmissionException $e) {
+                return $this->errorResponse($e->getMessage(), Response::HTTP_UNPROCESSABLE_ENTITY);
+            }
 
             return $this->redirectToRoute('lsp_show', ['id' => $id]);
         }
 
-        $ext = $this->fileTypes->extensionOf($project->filename);
+        $ext = $this->fileTypes->extensionOf($project->getFilename());
 
         return $this->render('lsp/edit_file.twig', [
-            ...$this->categoryNav($project->category, $project->subcategory),
-            'titles'            => ['Edit', $project->filename],
+            ...$this->categoryNav($project->getCategory()->getName(), $project->getSubcategory()->getName()),
+            'titles'            => ['Edit', $project->getFilename()],
             'form_action'       => '/lsp/edit/' . $id,
             'categories'        => $this->fileTypes->categoriesFor($ext),
-            'selected_category' => $project->category . ' - ' . $project->subcategory,
+            'selected_category' => $project->getCategory()->getName() . ' - ' . $project->getSubcategory()->getName(),
             'licenses'          => $this->fileTypes->licenses(),
-            'selected_license'  => $project->license,
+            'selected_license'  => $project->getLicense()->getName(),
             'file_id'           => $id,
-            'fn'                => $project->filename,
+            'fn'                => $project->getFilename(),
             'tmpname'           => null,
             'fsize'             => null,
             'nocopyright'       => null,
-            'description'       => $project->description ?? '',
+            'description'       => $project->getDescription() ?? '',
         ]);
     }
 
@@ -191,11 +196,15 @@ final class SubmissionController extends AbstractLspController
                 return $this->errorResponse($e->getMessage(), Response::HTTP_BAD_REQUEST);
             }
 
-            $projectId = $this->submissions->accept(
-                $draftPath,
-                SubmissionMetadata::fromRequest($request),
-                $user->getId(),
-            );
+            try {
+                $projectId = $this->submissions->accept(
+                    $draftPath,
+                    SubmissionMetadata::fromRequest($request),
+                    $user,
+                );
+            } catch (InvalidSubmissionException $e) {
+                return $this->errorResponse($e->getMessage(), Response::HTTP_UNPROCESSABLE_ENTITY);
+            }
 
             return $this->redirectToRoute('lsp_show', ['id' => $projectId]);
         }

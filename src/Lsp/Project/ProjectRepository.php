@@ -4,18 +4,35 @@ declare(strict_types=1);
 
 namespace App\Lsp\Project;
 
-use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\Query\QueryBuilder;
+use App\Lsp\Comment\Comment;
+use App\Lsp\Rating\Rating;
+use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\AbstractQuery;
+use Doctrine\ORM\QueryBuilder;
+use Doctrine\Persistence\ManagerRegistry;
 
-final class ProjectRepository
+/**
+ * @extends ServiceEntityRepository<Project>
+ */
+final class ProjectRepository extends ServiceEntityRepository
 {
     public const PAGE_SIZE = 25;
 
+    // Templates read these keys, so they keep the legacy column names
+    private const ROW_SELECT = 'p.id, l.name AS license, p.size, u.realname, p.filename, u.login,
+        c.name AS category, s.name AS subcategory,
+        p.downloads, p.insertDate AS insert_date, p.updateDate AS update_date, p.description,
+        (SELECT COUNT(cm.id) FROM ' . Comment::class . ' cm WHERE cm.project = p) AS comments,
+        (SELECT COUNT(r1.id) FROM ' . Rating::class . ' r1 WHERE r1.project = p) AS rating_count,
+        (SELECT COALESCE(AVG(r2.stars), 0) FROM ' . Rating::class . ' r2 WHERE r2.project = p) AS rating';
+
     public function __construct(
-        private readonly Connection $connection,
+        ManagerRegistry $registry,
         private readonly ProjectMetadata $projectMetadata,
         private readonly ThumbnailGenerator $thumbnails,
-    ) {}
+    ) {
+        parent::__construct($registry, Project::class);
+    }
 
     public function search(
         string $category = '',
@@ -33,54 +50,39 @@ final class ProjectRepository
         $this->applyFilters($qb, $category, $subcategory, $search, $userName, $commentSearch);
 
         $count = (int) (clone $qb)
-            ->select('COUNT(files.id)')
-            ->executeQuery()
-            ->fetchOne();
+            ->select('COUNT(p.id)')
+            ->getQuery()
+            ->getSingleScalarResult();
 
-        $orderBy = match ($sort) {
-            'downloads' => "files.downloads * files.downloads / (UNIX_TIMESTAMP(NOW()) - UNIX_TIMESTAMP(files.insert_date)) $order",
-            'rating'    => "rating $order, rating_count $order",
-            default     => "files.insert_date $order",
+        $qb->select(self::ROW_SELECT);
+
+        match ($sort) {
+            'downloads' => $qb
+                ->addSelect('p.downloads * p.downloads / (UNIX_TIMESTAMP(CURRENT_TIMESTAMP()) - UNIX_TIMESTAMP(p.insertDate)) AS HIDDEN popularity')
+                ->orderBy('popularity', $order),
+            'rating'    => $qb->orderBy('rating', $order)->addOrderBy('rating_count', $order),
+            default     => $qb->orderBy('p.insertDate', $order),
         };
 
         $rows = $qb
-            ->select(
-                'files.id, licenses.name AS license, size, realname, filename, users.login,
-                categories.name AS category, subcategories.name AS subcategory,
-                files.downloads * files.downloads / (UNIX_TIMESTAMP(NOW()) - UNIX_TIMESTAMP(files.insert_date)) AS downloads_per_day,
-                files.downloads, insert_date, update_date, description,
-                (SELECT COUNT(file_id) FROM comments WHERE file_id = files.id) AS comments,
-                (SELECT COUNT(id) FROM ratings WHERE file_id = files.id) AS rating_count,
-                (SELECT COALESCE(AVG(stars), 0) FROM ratings WHERE file_id = files.id) AS rating'
-            )
-            ->orderBy($orderBy)
             ->setFirstResult($page * self::PAGE_SIZE)
             ->setMaxResults(self::PAGE_SIZE)
-            ->executeQuery()
-            ->fetchAllAssociative();
+            ->getQuery()
+            ->getArrayResult();
 
         return [$count, $rows];
     }
 
     public function findById(int $id, ?int $userId = null): ?array
     {
-        $row = $this->connection->fetchAssociative(
-            'SELECT licenses.name AS license, size, realname, filename, users.login,
-                categories.name AS category, subcategories.name AS subcategory,
-                insert_date, update_date, description, downloads, files.id,
-                (SELECT COUNT(file_id) FROM comments WHERE file_id = files.id) AS comments,
-                (SELECT COALESCE(AVG(stars), 0) FROM ratings WHERE file_id = files.id) AS rating,
-                (SELECT COUNT(id) FROM ratings WHERE file_id = files.id) AS rating_count
-            FROM files
-            INNER JOIN categories ON categories.id = files.category
-            INNER JOIN subcategories ON subcategories.id = files.subcategory
-            INNER JOIN users ON users.id = files.user_id
-            INNER JOIN licenses ON licenses.id = files.license_id
-            WHERE files.id = :id',
-            ['id' => $id],
-        );
+        $row = $this->buildBaseQuery()
+            ->select(self::ROW_SELECT)
+            ->where('p.id = :id')
+            ->setParameter('id', $id)
+            ->getQuery()
+            ->getOneOrNullResult(AbstractQuery::HYDRATE_ARRAY);
 
-        if ($row === false) {
+        if ($row === null) {
             return null;
         }
 
@@ -94,120 +96,76 @@ final class ProjectRepository
 
     public function listForWebResources(): array
     {
-        return $this->connection->fetchAllAssociative(
-            'SELECT files.filename AS fname, files.hash AS hash,
-                categories.name AS catname, subcategories.name AS subcatname,
-                files.size AS size, files.update_date AS date,
-                users.login AS author
-            FROM files
-            INNER JOIN categories    ON categories.id    = files.category
-            INNER JOIN subcategories ON subcategories.id = files.subcategory
-            INNER JOIN users         ON users.id         = files.user_id
-            ORDER BY files.id',
-        );
+        return $this->getEntityManager()->createQuery(
+            'SELECT p.filename AS fname, p.hash, c.name AS catname, s.name AS subcatname,
+                p.size, p.updateDate AS date, u.login AS author
+            FROM ' . Project::class . ' p
+            JOIN p.category c
+            JOIN p.subcategory s
+            JOIN p.user u
+            ORDER BY p.id',
+        )->getArrayResult();
     }
 
+    // Null also when its category, subcategory or license is gone
     public function findProject(int $id): ?Project
     {
-        $row = $this->findForEdit($id);
-        return $row !== null ? Project::fromRow($row) : null;
+        return $this->createQueryBuilder('p')
+            ->addSelect('c', 's', 'l')
+            ->join('p.category', 'c')
+            ->join('p.subcategory', 's')
+            ->join('p.license', 'l')
+            ->where('p.id = :id')
+            ->setParameter('id', $id)
+            ->getQuery()
+            ->getOneOrNullResult();
     }
 
-    public function findForEdit(int $id): ?array
+    public function findOneByHash(string $hash): ?Project
     {
-        return $this->connection->fetchAssociative(
-            'SELECT files.id, files.user_id, filename, description,
-                categories.name AS category, subcategories.name AS subcategory,
-                licenses.name AS license
-            FROM files
-            INNER JOIN categories ON categories.id = files.category
-            INNER JOIN subcategories ON subcategories.id = files.subcategory
-            INNER JOIN licenses ON licenses.id = files.license_id
-            WHERE files.id = :id',
-            ['id' => $id],
-        ) ?: null;
+        return $this->findOneBy(['hash' => $hash]);
     }
 
-    public function updateProject(
-        int $id,
-        int $categoryId,
-        int $subcategoryId,
-        int $licenseId,
-        string $description,
-    ): void {
-        $this->connection->executeStatement(
-            'UPDATE files SET update_date = NOW(), category = :category, subcategory = :subcategory,
-            license_id = :license, description = :description WHERE id = :id',
-            [
-                'category'    => $categoryId,
-                'subcategory' => $subcategoryId,
-                'license'     => $licenseId,
-                'description' => $description,
-                'id'          => $id,
-            ],
-        );
-    }
-
-    public function insertProject(
-        string $filename,
-        int $userId,
-        int $categoryId,
-        int $subcategoryId,
-        int $licenseId,
-        string $description,
-        int $size,
-        string $hash,
-    ): int {
-        $this->connection->executeStatement(
-            'INSERT INTO files (filename, user_id, insert_date, update_date, category, subcategory, license_id, description, size, hash)
-            VALUES (:filename, :userId, NOW(), NOW(), :category, :subcategory, :license, :description, :size, :hash)',
-            [
-                'filename'    => $filename,
-                'userId'      => $userId,
-                'category'    => $categoryId,
-                'subcategory' => $subcategoryId,
-                'license'     => $licenseId,
-                'description' => $description,
-                'size'        => $size,
-                'hash'        => $hash,
-            ],
-        );
-
-        return (int) $this->connection->lastInsertId();
+    // In SQL, so concurrent downloads don't lose increments
+    public function incrementDownloads(Project $project): void
+    {
+        $this->getEntityManager()->createQuery(
+            'UPDATE ' . Project::class . ' p SET p.downloads = p.downloads + 1 WHERE p.id = :id',
+        )
+            ->setParameter('id', $project->getId())
+            ->execute();
     }
 
     private function getComments(int $fileId): array
     {
-        return $this->connection->fetchAllAssociative(
-            'SELECT users.realname, users.login, comments.user_id AS commentuser,
-                files.user_id AS fileuser, date, text
-            FROM comments
-            INNER JOIN users ON users.id = comments.user_id
-            INNER JOIN files ON files.id = comments.file_id
-            WHERE file_id = :fileId
-            ORDER BY date',
-            ['fileId' => $fileId],
-        );
+        return $this->getEntityManager()->createQuery(
+            'SELECT u.realname, u.login, IDENTITY(cm.user) AS commentuser,
+                IDENTITY(p.user) AS fileuser, cm.date, cm.text
+            FROM ' . Comment::class . ' cm
+            JOIN cm.user u
+            JOIN cm.project p
+            WHERE cm.project = :fileId
+            ORDER BY cm.date',
+        )
+            ->setParameter('fileId', $fileId)
+            ->getArrayResult();
     }
 
     private function getUserRating(int $fileId, int $userId): int
     {
-        $stars = $this->connection->fetchOne(
-            'SELECT stars FROM ratings WHERE file_id = :fileId AND user_id = :userId',
-            ['fileId' => $fileId, 'userId' => $userId],
-        );
+        $rating = $this->getEntityManager()->getRepository(Rating::class)
+            ->findOneBy(['project' => $fileId, 'user' => $userId]);
 
-        return $stars !== false ? (int) $stars : 0;
+        return $rating?->getStars() ?? 0;
     }
 
     private function buildBaseQuery(): QueryBuilder
     {
-        return $this->connection->createQueryBuilder()
-            ->from('files')
-            ->innerJoin('files', 'categories',    'categories',    'categories.id = files.category')
-            ->innerJoin('files', 'subcategories', 'subcategories', 'subcategories.id = files.subcategory')
-            ->innerJoin('files', 'users',         'users',         'users.id = files.user_id')
-            ->innerJoin('files', 'licenses',      'licenses',      'licenses.id = files.license_id');
+        return $this->createQueryBuilder('p')
+            ->join('p.category', 'c')
+            ->join('p.subcategory', 's')
+            ->join('p.user', 'u')
+            ->join('p.license', 'l');
     }
 
     private function applyFilters(
@@ -219,46 +177,35 @@ final class ProjectRepository
         bool $commentSearch,
     ): void {
         if ($category !== '') {
-            $qb->andWhere('categories.name = :category')
+            $qb->andWhere('c.name = :category')
                ->setParameter('category', $category);
         }
 
         if ($subcategory !== '') {
-            $qb->andWhere('subcategories.name = :subcategory')
+            $qb->andWhere('s.name = :subcategory')
                ->setParameter('subcategory', html_entity_decode($subcategory));
         }
 
         if ($userName !== '') {
-            $userId = $this->connection->fetchOne(
-                'SELECT id FROM users WHERE LOWER(login) = LOWER(:login)',
-                ['login' => $userName],
-            );
-            $qb->andWhere('files.user_id = :userId')
-               ->setParameter('userId', $userId ?: -1);
+            $qb->andWhere('LOWER(u.login) = LOWER(:login)')
+               ->setParameter('login', $userName);
         }
 
         if ($search !== '') {
-            $like = '%' . $search . '%';
-            $condition = $qb->expr()->or(
-                'files.filename LIKE :search',
-                'users.login LIKE :search',
-                'users.realname LIKE :search',
+            $condition = $qb->expr()->orX(
+                'p.filename LIKE :search',
+                'u.login LIKE :search',
+                'u.realname LIKE :search',
             );
 
             if ($commentSearch) {
-                $matchingFileIds = $this->connection->fetchFirstColumn(
-                    'SELECT DISTINCT file_id FROM comments WHERE text LIKE :search',
-                    ['search' => $like],
-                );
-                if ($matchingFileIds !== []) {
-                    $condition = $qb->expr()->or(
-                        $condition,
-                        $qb->expr()->in('files.id', array_map('intval', $matchingFileIds)),
-                    );
-                }
+                $condition->add($qb->expr()->in(
+                    'p.id',
+                    'SELECT IDENTITY(sc.project) FROM ' . Comment::class . ' sc WHERE sc.text LIKE :search',
+                ));
             }
 
-            $qb->andWhere($condition)->setParameter('search', $like);
+            $qb->andWhere($condition)->setParameter('search', '%' . $search . '%');
         }
     }
 }

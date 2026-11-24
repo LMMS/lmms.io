@@ -4,20 +4,22 @@ declare(strict_types=1);
 
 namespace App\Lsp\Submission;
 
-use Doctrine\DBAL\Connection;
+use App\Lsp\License;
+use App\Lsp\Subcategory;
+use Doctrine\ORM\EntityManagerInterface;
 
 final class FileTypeCatalog
 {
-    public function __construct(private readonly Connection $connection) {}
+    public function __construct(private readonly EntityManagerInterface $entityManager) {}
 
     /**
      * @return list<string>
      */
     public function allowedExtensions(): array
     {
-        return $this->connection->fetchFirstColumn(
-            'SELECT DISTINCT extension FROM filetypes ORDER BY extension',
-        );
+        return $this->entityManager->createQuery(
+            'SELECT DISTINCT ft.extension FROM ' . FileType::class . ' ft ORDER BY ft.extension',
+        )->getSingleColumnResult();
     }
 
     /**
@@ -25,15 +27,16 @@ final class FileTypeCatalog
      */
     public function categoriesFor(string $extension): array
     {
-        return $this->connection->fetchAllAssociative(
-            'SELECT CONCAT(categories.name, \' - \', subcategories.name) AS value
-            FROM filetypes
-            INNER JOIN categories ON categories.id = filetypes.category
-            INNER JOIN subcategories ON subcategories.category = categories.id
-            WHERE LOWER(extension) = LOWER(:ext)
-            ORDER BY categories.name, subcategories.name',
-            ['ext' => $extension],
-        );
+        return $this->entityManager->createQuery(
+            'SELECT CONCAT(c.name, \' - \', s.name) AS value
+            FROM ' . FileType::class . ' ft
+            JOIN ft.category c
+            JOIN ' . Subcategory::class . ' s WITH s.category = c
+            WHERE LOWER(ft.extension) = LOWER(:ext)
+            ORDER BY c.name, s.name',
+        )
+            ->setParameter('ext', $extension)
+            ->getArrayResult();
     }
 
     /**
@@ -41,15 +44,14 @@ final class FileTypeCatalog
      */
     public function licenses(): array
     {
-        return $this->connection->fetchFirstColumn('SELECT name FROM licenses ORDER BY name');
+        return $this->entityManager->createQuery(
+            'SELECT l.name FROM ' . License::class . ' l ORDER BY l.name',
+        )->getSingleColumnResult();
     }
 
-    public function licenseIdByName(string $name): int
+    public function licenseByName(string $name): ?License
     {
-        return (int) $this->connection->fetchOne(
-            'SELECT id FROM licenses WHERE name = :name',
-            ['name' => $name],
-        );
+        return $this->entityManager->getRepository(License::class)->findOneBy(['name' => $name]);
     }
 
     public function permits(string $extension): bool

@@ -4,29 +4,31 @@ declare(strict_types=1);
 
 namespace App\Lsp\Rating;
 
-use Doctrine\DBAL\Connection;
+use App\Lsp\Project\Project;
+use App\Security\User;
+use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\Persistence\ManagerRegistry;
 
-final class RatingRepository
+/**
+ * @extends ServiceEntityRepository<Rating>
+ */
+final class RatingRepository extends ServiceEntityRepository
 {
-    public function __construct(private readonly Connection $connection) {}
-
-    public function set(int $fileId, int $userId, int $stars): void
+    public function __construct(ManagerRegistry $registry)
     {
-        $existing = $this->connection->fetchOne(
-            'SELECT COUNT(*) FROM ratings WHERE file_id = :fileId AND user_id = :userId',
-            ['fileId' => $fileId, 'userId' => $userId],
-        );
+        parent::__construct($registry, Rating::class);
+    }
 
-        if ($existing > 0) {
-            $this->connection->executeStatement(
-                'UPDATE ratings SET stars = :stars WHERE file_id = :fileId AND user_id = :userId',
-                ['stars' => $stars, 'fileId' => $fileId, 'userId' => $userId],
-            );
+    public function set(Project $project, User $user, int $stars): void
+    {
+        $rating = $this->findOneBy(['project' => $project, 'user' => $user]);
+
+        if ($rating !== null) {
+            $rating->setStars($stars);
         } else {
-            $this->connection->executeStatement(
-                'INSERT INTO ratings (file_id, user_id, stars) VALUES (:fileId, :userId, :stars)',
-                ['fileId' => $fileId, 'userId' => $userId, 'stars' => $stars],
-            );
+            $this->getEntityManager()->persist(new Rating($project, $user, $stars));
         }
+
+        $this->getEntityManager()->flush();
     }
 }

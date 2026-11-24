@@ -23,7 +23,7 @@ final class WebResourcesFeed
                 . '<name>' . htmlspecialchars((string) $row['fname'], ENT_COMPAT, 'UTF-8') . '</name>'
                 . '<hash>' . $row['hash'] . '</hash>'
                 . '<size>' . $row['size'] . '</size>'
-                . '<date>' . $row['date'] . '</date>'
+                . '<date>' . $row['date']?->format('Y-m-d H:i:s') . '</date>'
                 . '<author>' . htmlspecialchars((string) $row['author'], ENT_COMPAT, 'UTF-8') . '</author>'
                 . '<dir>' . htmlspecialchars($row['catname'] . '/' . $row['subcatname'], ENT_COMPAT, 'UTF-8') . '</dir>'
                 . '</file>';

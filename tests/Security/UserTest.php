@@ -11,24 +11,25 @@ final class UserTest extends TestCase
 {
     public function testGetters(): void
     {
-        $user = new User(42, 'alice', 'hashedpw', true);
+        $user = new User('alice', 'hashedpw', 'Alice', true);
 
-        self::assertSame(42, $user->getId());
+        self::assertNull($user->getId());
         self::assertSame('alice', $user->getUserIdentifier());
+        self::assertSame('Alice', $user->getRealname());
         self::assertSame('hashedpw', $user->getPassword());
         self::assertSame(['ROLE_USER', 'ROLE_ADMIN'], $user->getRoles());
     }
 
     public function testNonAdminHasOnlyUserRole(): void
     {
-        $user = new User(1, 'bob', 'hashedpw', false);
+        $user = new User('bob', 'hashedpw');
 
         self::assertSame(['ROLE_USER'], $user->getRoles());
     }
 
     public function testEraseCredentials(): void
     {
-        $user = new User(1, 'alice', 'hashedpw', false);
+        $user = new User('alice', 'hashedpw');
         $user->eraseCredentials();
 
         self::assertSame('hashedpw', $user->getPassword());
