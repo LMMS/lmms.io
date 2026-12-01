@@ -133,6 +133,22 @@ final class SubmissionMutationTest extends AbstractLspWebTestCase
         $this->deleteTestFile($fileId);
     }
 
+    public function testEditRejectsTinyCcLinksInDescription(): void
+    {
+        $fileId = $this->createTestFile();
+
+        $this->submitEdit($fileId, ['file_details[description]' => 'Full version at tiny.cc/xyz']);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.invalid-feedback', "links to tiny.cc are not allowed");
+        self::assertNotSame('Full version at tiny.cc/xyz', $this->connection->fetchOne(
+            'SELECT description FROM files WHERE id = :id',
+            ['id' => $fileId],
+        ));
+
+        $this->deleteTestFile($fileId);
+    }
+
     public function testDeleteRemovesOwnedFile(): void
     {
         $fileId = $this->createTestFile();

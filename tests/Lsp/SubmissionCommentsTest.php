@@ -67,6 +67,19 @@ final class SubmissionCommentsTest extends AbstractLspWebTestCase
         ));
     }
 
+    public function testCommentRejectsTinyCcLinks(): void
+    {
+        $this->submitComment('Check out https://www.Tiny.cc/abc');
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.lsp-reply-error', "links to tiny.cc are not allowed");
+        self::assertSelectorTextContains('textarea[name="comment[text]"]', 'https://www.Tiny.cc/abc');
+        self::assertSame(0, (int) $this->connection->fetchOne(
+            'SELECT COUNT(*) FROM comments WHERE file_id = :id',
+            ['id' => $this->testFileId],
+        ));
+    }
+
     public function testCommentWithHtmlEntitiesIsDecodedBeforeStorage(): void
     {
         $this->submitComment('AT&amp;T makes &lt;great&gt; music');
