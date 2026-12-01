@@ -15,37 +15,9 @@ final class AccountService
         private readonly PasswordHasherFactoryInterface $hasherFactory,
     ) {}
 
-    /**
-     * Returns null on success, or a user-facing error message describing the
-     * first rule violated. On success the new account is persisted.
-     */
-    public function register(RegistrationAttempt $attempt, string $expectedCaptcha): ?string
+    public function register(Registration $registration): void
     {
-        $error = match (true) {
-            $attempt->captcha === '' || $attempt->captcha !== strtolower($expectedCaptcha)
-                => 'Invalid security code.',
-            $attempt->password !== $attempt->passwordConfirmation
-                => 'Password mismatch.',
-            $attempt->password === '' || $attempt->login === ''
-                => 'Please fill out all fields.',
-            strlen($attempt->login) > 16
-                => 'Username cannot be more than 16 characters long.',
-            strlen($attempt->realname) > 50
-                => 'Full name cannot be more than 50 characters long.',
-            htmlspecialchars($attempt->login) !== $attempt->login
-                => 'Username contains invalid characters.',
-            $this->users->loginExists($attempt->login)
-                => 'The user <strong>' . htmlspecialchars($attempt->login, ENT_QUOTES) . '</strong> already exists.',
-            default => null,
-        };
-
-        if ($error !== null) {
-            return $error;
-        }
-
-        $this->users->save(new User($attempt->login, $this->hash($attempt->password), $attempt->realname));
-
-        return null;
+        $this->users->save(new User($registration->login, $this->hash($registration->password), $registration->realname));
     }
 
     public function updateSettings(User $user, SettingsUpdate $update): ?string

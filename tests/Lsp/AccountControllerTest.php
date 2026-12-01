@@ -11,7 +11,7 @@ final class AccountControllerTest extends AbstractLspWebTestCase
         $this->client->request('GET', '/lsp/register');
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorExists('form input[name="login"]');
+        self::assertSelectorExists('form input[name="registration[login]"]');
     }
 
     public function testRegisterLegacyRedirect(): void
@@ -23,52 +23,68 @@ final class AccountControllerTest extends AbstractLspWebTestCase
 
     public function testRegisterPasswordMismatch(): void
     {
-        $this->setSessionCaptcha('abcde');
-        $this->client->request('POST', '/lsp/register', [
-            'login'     => 'newuser',
-            'realname'  => 'New User',
-            'password'  => 'abc',
-            'password2' => 'xyz',
-            'captcha'   => 'abcde',
-        ]);
+        $this->submitRegistration(['registration[password][second]' => 'xyz']);
 
-        self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.alert-danger', 'Password mismatch');
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.invalid-feedback', 'Password mismatch');
     }
 
     public function testRegisterDuplicateLogin(): void
     {
-        $this->setSessionCaptcha('abcde');
-        $this->client->request('POST', '/lsp/register', [
-            'login'     => 'lsptest',
-            'realname'  => 'Dup',
-            'password'  => 'pass',
-            'password2' => 'pass',
-            'captcha'   => 'abcde',
-        ]);
+        $this->submitRegistration(['registration[login]' => 'lsptest']);
 
-        self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.alert-danger', 'already exists');
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.invalid-feedback', 'already exists');
+    }
+
+    public function testRegisterRejectsInvalidUsername(): void
+    {
+        $this->submitRegistration(['registration[login]' => 'a<b']);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.invalid-feedback', 'invalid characters');
+    }
+
+    public function testRegisterRejectsWrongCaptcha(): void
+    {
+        $this->submitRegistration(['registration[captcha]' => 'zzzzz']);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.invalid-feedback', 'Invalid security code');
+        self::assertFalse($this->connection->fetchOne('SELECT id FROM users WHERE login = :login', ['login' => 'brandnewuser']));
+    }
+
+    public function testRegisterRequiresCsrfToken(): void
+    {
+        $this->setSessionCaptcha('abcde');
+        $this->client->request('POST', '/lsp/register', ['registration' => [
+            'login'    => 'brandnewuser',
+            'realname' => 'Brand New',
+            'password' => ['first' => 'secretpass', 'second' => 'secretpass'],
+            'captcha'  => 'abcde',
+        ]]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertFalse($this->connection->fetchOne('SELECT id FROM users WHERE login = :login', ['login' => 'brandnewuser']));
     }
 
     public function testRegisterSuccess(): void
     {
-        $this->setSessionCaptcha('abcde');
-        $this->client->request('POST', '/lsp/register', [
-            'login'     => 'brandnewuser',
-            'realname'  => 'Brand New',
-            'password'  => 'secretpass',
-            'password2' => 'secretpass',
-            'captcha'   => 'abcde',
-        ]);
+        try {
+            $this->submitRegistration(['registration[captcha]' => 'ABCDE']);
 
-        self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.alert-success', 'successfully created');
-
-        $this->connection->executeStatement(
-            'DELETE FROM users WHERE login = :login',
-            ['login' => 'brandnewuser'],
-        );
+            self::assertResponseIsSuccessful();
+            self::assertSelectorTextContains('.alert-success', 'successfully created');
+            self::assertSame('Brand New', $this->connection->fetchOne(
+                'SELECT realname FROM users WHERE login = :login',
+                ['login' => 'brandnewuser'],
+            ));
+        } finally {
+            $this->connection->executeStatement(
+                'DELETE FROM users WHERE login = :login',
+                ['login' => 'brandnewuser'],
+            );
+        }
     }
 
     public function testSettingsRequiresLogin(): void
@@ -199,5 +215,23 @@ final class AccountControllerTest extends AbstractLspWebTestCase
         ]);
 
         self::assertResponseIsSuccessful();
+    }
+
+    /**
+     * @param array<string, string> $overrides
+     */
+    private function submitRegistration(array $overrides = []): void
+    {
+        $this->setSessionCaptcha('abcde');
+
+        $this->client->request('GET', '/lsp/register');
+        $this->client->submitForm('Create account', [
+            'registration[login]'             => 'brandnewuser',
+            'registration[realname]'          => 'Brand New',
+            'registration[password][first]'   => 'secretpass',
+            'registration[password][second]'  => 'secretpass',
+            'registration[captcha]'           => 'abcde',
+            ...$overrides,
+        ]);
     }
 }

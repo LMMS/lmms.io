@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Lsp\Account\LoginType;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -13,9 +14,13 @@ final class SecurityController extends AbstractController
 {
     public function login(AuthenticationUtils $authenticationUtils): Response
     {
+        $form = $this->createForm(LoginType::class, ['_username' => $authenticationUtils->getLastUsername()], [
+            'action' => $this->generateUrl('lsp_login'),
+        ]);
+
         return $this->render('lsp/login.twig', [
-            'error'         => $authenticationUtils->getLastAuthenticationError(),
-            'last_username' => $authenticationUtils->getLastUsername(),
+            'form'  => $form,
+            'error' => $authenticationUtils->getLastAuthenticationError(),
         ]);
     }
 

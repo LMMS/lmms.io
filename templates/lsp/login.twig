@@ -12,18 +12,11 @@
                 {{ ux_icon('lucide:circle-alert') }}<span>{{ error.messageKey|trans(error.messageData, 'security') }}</span>
             </div>
         {% endif %}
-        <form action="{{ path('lsp_login') }}" method="post">
-            <div class="mb-3">
-                <label class="form-label" for="_username">Username</label>
-                <input type="text" id="_username" name="_username" class="form-control" value="{{ last_username }}" maxlength="16" required autofocus autocomplete="username">
-            </div>
-            <div class="mb-3">
-                <label class="form-label" for="_password">Password</label>
-                <input type="password" id="_password" name="_password" class="form-control" maxlength="20" required autocomplete="current-password">
-            </div>
-            <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
+        {{ form_start(form) }}
+            {{ form_row(form._username) }}
+            {{ form_row(form._password) }}
             <button type="submit" class="btn btn-lsp w-100">Log in</button>
-        </form>
+        {{ form_end(form) }}
         <p class="lsp-auth-switch">New to the Sharing Platform? <a href="{{ path('lsp_register') }}">Create an account</a></p>
     </div>
 </div>

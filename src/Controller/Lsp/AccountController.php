@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Controller\Lsp;
 
 use App\Lsp\Account\AccountService;
-use App\Lsp\Account\RegistrationAttempt;
+use App\Lsp\Account\Registration;
+use App\Lsp\Account\RegistrationType;
 use App\Lsp\Account\SettingsUpdate;
 use App\Lsp\Category\CategoryRepository;
 use App\Security\User;
@@ -61,19 +62,14 @@ final class AccountController extends AbstractLspController
 
     public function register(Request $request): Response
     {
-        if ($request->isMethod('POST')) {
-            $expectedCaptcha = (string) $request->getSession()->get('captcha', '');
-            $request->getSession()->remove('captcha');
+        $registration = new Registration();
+        $form = $this->createForm(RegistrationType::class, $registration, [
+            'captcha' => $request->isMethod('POST') ? (string) $request->getSession()->remove('captcha') : '',
+        ]);
+        $form->handleRequest($request);
 
-            $attempt = RegistrationAttempt::fromRequest($request);
-            $error   = $this->accounts->register($attempt, $expectedCaptcha);
-
-            if ($error !== null) {
-                return $this->render('lsp/register.twig', [
-                    ...$this->categoryNav(),
-                    'error' => $error,
-                ]);
-            }
+        if ($form->isSubmitted() && $form->isValid()) {
+            $this->accounts->register($registration);
 
             return $this->render('lsp/message.twig', [
                 ...$this->categoryNav(),
@@ -81,7 +77,7 @@ final class AccountController extends AbstractLspController
                 'severity' => 'success',
                 'icon'     => 'lucide:circle-check',
                 'title'    => 'Success',
-                'message'  => '<strong>' . htmlspecialchars($attempt->login, ENT_QUOTES) . '</strong> has been successfully created. <a href=\'/lsp/login\'>Login here</a>.',
+                'message'  => '<strong>' . htmlspecialchars($registration->login, ENT_QUOTES) . '</strong> has been successfully created. <a href=\'/lsp/login\'>Login here</a>.',
                 'redirect' => '',
                 'counter'  => 0,
             ]);
@@ -89,7 +85,7 @@ final class AccountController extends AbstractLspController
 
         return $this->render('lsp/register.twig', [
             ...$this->categoryNav(),
-            'error' => null,
+            'form' => $form,
         ]);
     }
 }
