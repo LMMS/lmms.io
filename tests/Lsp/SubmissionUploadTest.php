@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Lsp;
 
+use League\Flysystem\FilesystemOperator;
+
 final class SubmissionUploadTest extends AbstractLspWebTestCase
 {
     private string $uploadDir;
@@ -36,8 +38,8 @@ final class SubmissionUploadTest extends AbstractLspWebTestCase
         self::assertResponseRedirects();
         $detailsUrl = (string) $this->client->getResponse()->headers->get('Location');
         self::assertMatchesRegularExpression('#^/lsp/add/[0-9a-f]{32}$#', $detailsUrl);
-        $draftPath = $this->lspDataDir() . '/' . basename($detailsUrl);
-        self::assertFileExists($draftPath);
+        $draft = 'drafts/' . basename($detailsUrl);
+        self::assertTrue($this->uploads()->fileExists($draft));
 
         [$pair] = $this->pickCategoryPair();
         $crawler = $this->client->followRedirect();
@@ -64,14 +66,19 @@ final class SubmissionUploadTest extends AbstractLspWebTestCase
         self::assertSame(strlen($contents), (int) $row['size']);
         self::assertSame(sha1($contents), $row['hash']);
 
-        $finalPath = $this->lspDataDir() . '/' . $newId;
-        self::assertFileExists($finalPath);
-        self::assertFileDoesNotExist($draftPath);
+        self::assertTrue($this->uploads()->fileExists((string) $newId));
+        self::assertFalse($this->uploads()->fileExists($draft));
 
         $this->client->request('GET', $detailsUrl);
         self::assertResponseStatusCodeSame(400);
 
-        @unlink($finalPath);
+        $this->client->request('GET', '/lsp/download/' . $newId);
+        self::assertResponseIsSuccessful();
+        self::assertResponseHeaderSame('Content-Disposition', 'attachment; filename=fixture-upload.mmpz');
+        self::assertResponseHeaderSame('Content-Length', (string) strlen($contents));
+        self::assertSame($contents, $this->client->getInternalResponse()->getContent());
+
+        $this->uploads()->delete((string) $newId);
         $this->deleteTestFile($newId);
     }
 
@@ -101,8 +108,8 @@ final class SubmissionUploadTest extends AbstractLspWebTestCase
         $this->client->submit($form);
     }
 
-    private function lspDataDir(): string
+    private function uploads(): FilesystemOperator
     {
-        return (string) self::getContainer()->getParameter('lsp.data_dir');
+        return self::getContainer()->get('lsp.uploads.storage');
     }
 }

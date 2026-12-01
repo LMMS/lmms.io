@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Lsp\File;
 
+use League\Flysystem\FilesystemException;
+use League\Flysystem\FilesystemOperator;
+
 final class ThumbnailGenerator
 {
     private const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'gif', 'bmp', 'png'];
     private const WIDTH = 300;
 
-    public function __construct(private readonly string $lspDataDir) {}
+    public function __construct(private readonly FilesystemOperator $lspUploadsStorage) {}
 
     /**
      * Returns a base64-encoded PNG data URI for the image, or null when
@@ -22,17 +25,13 @@ final class ThumbnailGenerator
             return null;
         }
 
-        $path = $this->lspDataDir . '/' . $fileId;
-        if (!is_file($path)) {
+        try {
+            $data = $this->lspUploadsStorage->read((string) $fileId);
+        } catch (FilesystemException) {
             return null;
         }
 
-        $image = match ($ext) {
-            'jpg', 'jpeg' => @imagecreatefromjpeg($path),
-            'gif'         => @imagecreatefromgif($path),
-            'bmp'         => @imagecreatefrombmp($path),
-            'png'         => @imagecreatefrompng($path),
-        };
+        $image = @imagecreatefromstring($data);
 
         if ($image === false) {
             return null;

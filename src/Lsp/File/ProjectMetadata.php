@@ -4,25 +4,29 @@ declare(strict_types=1);
 
 namespace App\Lsp\File;
 
+use League\Flysystem\FilesystemException;
+use League\Flysystem\FilesystemOperator;
+
 final class ProjectMetadata
 {
-    public function __construct(private readonly string $lspDataDir) {}
+    public function __construct(private readonly FilesystemOperator $lspUploadsStorage) {}
 
     public function creatorVersion(int $fileId, string $filename): ?string
     {
-        $path = $this->lspDataDir . '/' . $fileId;
-        if (!is_file($path)) {
+        $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+        if (!in_array($ext, ['mmp', 'mmpz'], true)) {
             return null;
         }
 
-        $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
-        $xml = match ($ext) {
-            'mmp'  => @file_get_contents($path),
-            'mmpz' => $this->gzDecode($path),
-            default => null,
-        };
+        try {
+            $data = $this->lspUploadsStorage->read((string) $fileId);
+        } catch (FilesystemException) {
+            return null;
+        }
 
-        if ($xml === null || $xml === false || $xml === '') {
+        $xml = $ext === 'mmpz' ? @gzdecode($data) : $data;
+
+        if ($xml === false || $xml === '') {
             return null;
         }
 
@@ -36,14 +40,5 @@ final class ProjectMetadata
 
         $version = (string) ($project['creatorversion'] ?? '');
         return $version !== '' ? $version : null;
-    }
-
-    private function gzDecode(string $path): string|false
-    {
-        $data = @file_get_contents($path);
-        if ($data === false) {
-            return false;
-        }
-        return @gzdecode($data);
     }
 }

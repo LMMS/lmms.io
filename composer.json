@@ -17,6 +17,7 @@
         "doctrine/doctrine-migrations-bundle": "^3.7",
         "doctrine/orm": "^3.8",
         "league/commonmark": "^2.4",
+        "league/flysystem-bundle": "^3.7",
         "mgargano/simplehtmldom": "^1.5",
         "psr/cache": "^3.0",
         "symfony/asset": "7.4.*",

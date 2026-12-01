@@ -11,7 +11,7 @@ use App\Security\User;
 use Doctrine\ORM\Mapping as ORM;
 
 /**
- * The upload itself is stored in the LSP data dir, named by id.
+ * The upload itself is in upload storage, named by id.
  */
 #[ORM\Entity(repositoryClass: FileRepository::class)]
 #[ORM\Table(name: 'files')]

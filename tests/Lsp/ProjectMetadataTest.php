@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Tests\Lsp;
 
 use App\Lsp\File\ProjectMetadata;
+use League\Flysystem\Filesystem;
+use League\Flysystem\Local\LocalFilesystemAdapter;
 use PHPUnit\Framework\TestCase;
 
 final class ProjectMetadataTest extends TestCase
@@ -25,12 +27,17 @@ final class ProjectMetadataTest extends TestCase
         rmdir($this->dir);
     }
 
+    private function metadata(): ProjectMetadata
+    {
+        return new ProjectMetadata(new Filesystem(new LocalFilesystemAdapter($this->dir)));
+    }
+
     public function testReadsCreatorVersionFromMmp(): void
     {
         $xml = '<?xml version="1.0"?><lmms-project creatorversion="1.2.2" type="song"/>';
         file_put_contents($this->dir . '/42', $xml);
 
-        $service = new ProjectMetadata($this->dir);
+        $service = $this->metadata();
 
         self::assertSame('1.2.2', $service->creatorVersion(42, 'song.mmp'));
     }
@@ -40,7 +47,7 @@ final class ProjectMetadataTest extends TestCase
         $xml = '<?xml version="1.0"?><lmms-project creatorversion="1.3.0-beta" type="song"/>';
         file_put_contents($this->dir . '/43', gzencode($xml));
 
-        $service = new ProjectMetadata($this->dir);
+        $service = $this->metadata();
 
         self::assertSame('1.3.0-beta', $service->creatorVersion(43, 'song.mmpz'));
     }
@@ -49,14 +56,14 @@ final class ProjectMetadataTest extends TestCase
     {
         file_put_contents($this->dir . '/44', 'whatever');
 
-        $service = new ProjectMetadata($this->dir);
+        $service = $this->metadata();
 
         self::assertNull($service->creatorVersion(44, 'beat.wav'));
     }
 
     public function testReturnsNullWhenFileMissing(): void
     {
-        $service = new ProjectMetadata($this->dir);
+        $service = $this->metadata();
 
         self::assertNull($service->creatorVersion(999, 'song.mmp'));
     }
@@ -65,7 +72,7 @@ final class ProjectMetadataTest extends TestCase
     {
         file_put_contents($this->dir . '/45', 'not xml at all');
 
-        $service = new ProjectMetadata($this->dir);
+        $service = $this->metadata();
 
         self::assertNull($service->creatorVersion(45, 'song.mmp'));
     }
@@ -75,7 +82,7 @@ final class ProjectMetadataTest extends TestCase
         $xml = '<?xml version="1.0"?><lmms-project type="song"/>';
         file_put_contents($this->dir . '/46', $xml);
 
-        $service = new ProjectMetadata($this->dir);
+        $service = $this->metadata();
 
         self::assertNull($service->creatorVersion(46, 'song.mmp'));
     }

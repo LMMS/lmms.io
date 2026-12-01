@@ -8,6 +8,8 @@ use App\Lsp\Submission\DraftStorage;
 use App\Lsp\Submission\FileTypeCatalog;
 use App\Lsp\Submission\InvalidDraftSubmissionException;
 use App\Lsp\Submission\UnsupportedFileTypeException;
+use League\Flysystem\Filesystem;
+use League\Flysystem\Local\LocalFilesystemAdapter;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 
@@ -25,8 +27,8 @@ final class DraftStorageTest extends KernelTestCase
     {
         parent::tearDown();
 
-        foreach (glob($this->dir . '/*') ?: [] as $f) {
-            unlink($f);
+        foreach ([...glob($this->dir . '/drafts/*') ?: [], ...glob($this->dir . '/*') ?: []] as $f) {
+            is_dir($f) ? rmdir($f) : unlink($f);
         }
         rmdir($this->dir);
     }
@@ -35,11 +37,14 @@ final class DraftStorageTest extends KernelTestCase
      * The catalog reads the seeded `filetypes` table, where .mmpz is allowed
      * and .exe is not.
      */
-    private function catalog(): FileTypeCatalog
+    private function storage(): DraftStorage
     {
         self::bootKernel();
 
-        return self::getContainer()->get(FileTypeCatalog::class);
+        return new DraftStorage(
+            self::getContainer()->get(FileTypeCatalog::class),
+            new Filesystem(new LocalFilesystemAdapter($this->dir)),
+        );
     }
 
     private function uploadedFile(string $name, string $contents): UploadedFile
@@ -50,87 +55,71 @@ final class DraftStorageTest extends KernelTestCase
         return new UploadedFile($src, $name, null, null, true);
     }
 
-    public function testOpenStoresFileUnderRandomNameInDataDir(): void
+    private function writeDraft(string $token, string $contents): void
     {
-        $storage = new DraftStorage($this->catalog(), $this->dir);
-        $upload = $this->uploadedFile('song.mmpz', 'fake-mmpz');
+        @mkdir($this->dir . '/drafts');
+        file_put_contents($this->dir . '/drafts/' . $token, $contents);
+    }
 
-        $path = $storage->open($upload);
+    public function testOpenStoresFileUnderRandomToken(): void
+    {
+        $token = $this->storage()->open($this->uploadedFile('song.mmpz', 'fake-mmpz'));
 
-        self::assertSame(realpath($this->dir), realpath(dirname($path)));
-        self::assertFileExists($path);
-        self::assertSame('fake-mmpz', file_get_contents($path));
-        self::assertMatchesRegularExpression('/^[a-f0-9]{32}$/', basename($path));
+        self::assertMatchesRegularExpression('/^[a-f0-9]{32}$/', $token);
+        self::assertSame('fake-mmpz', file_get_contents($this->dir . '/drafts/' . $token));
     }
 
     public function testOpenRejectsUnsupportedExtension(): void
     {
-        $storage = new DraftStorage($this->catalog(), $this->dir);
-        $upload = $this->uploadedFile('virus.exe', 'nope');
-
         $this->expectException(UnsupportedFileTypeException::class);
-        $storage->open($upload);
+        $this->storage()->open($this->uploadedFile('virus.exe', 'nope'));
     }
 
-    public function testAssertResumableAcceptsFileInDataDir(): void
+    public function testAssertResumableAcceptsOpenDraft(): void
     {
-        $storage = new DraftStorage($this->catalog(), $this->dir);
-        $path = $this->dir . '/legit';
-        file_put_contents($path, 'x');
+        $storage = $this->storage();
+        $token = $storage->open($this->uploadedFile('song.mmpz', 'x'));
 
-        $storage->assertResumable($path);
+        $storage->assertResumable($token);
         $this->expectNotToPerformAssertions();
     }
 
     public function testAssertResumableRejectsPathTraversal(): void
     {
-        $storage = new DraftStorage($this->catalog(), $this->dir);
+        $this->expectException(InvalidDraftSubmissionException::class);
+        $this->storage()->assertResumable('../../etc/passwd');
+    }
+
+    public function testAssertResumableRejectsPublishedUpload(): void
+    {
+        file_put_contents($this->dir . '/42', 'someone else\'s upload');
 
         $this->expectException(InvalidDraftSubmissionException::class);
-        $storage->assertResumable($this->dir . '/../etc/passwd');
+        $this->storage()->assertResumable('42');
     }
 
-    public function testAssertResumableRejectsFileOutsideDataDir(): void
+    public function testAssertResumableRejectsMissingDraft(): void
     {
-        $storage = new DraftStorage($this->catalog(), $this->dir);
-        $outside = sys_get_temp_dir() . '/lsp-outside-' . bin2hex(random_bytes(4));
-        file_put_contents($outside, 'x');
-
-        try {
-            $this->expectException(InvalidDraftSubmissionException::class);
-            $storage->assertResumable($outside);
-        } finally {
-            @unlink($outside);
-        }
-    }
-
-    public function testAssertResumableRejectsMissingFile(): void
-    {
-        $storage = new DraftStorage($this->catalog(), $this->dir);
-
         $this->expectException(InvalidDraftSubmissionException::class);
-        $storage->assertResumable($this->dir . '/does-not-exist');
+        $this->storage()->assertResumable(str_repeat('a', 32));
     }
 
-    public function testHashReturnsSha1OfFile(): void
+    public function testHashReturnsSha1OfDraft(): void
     {
-        $storage = new DraftStorage($this->catalog(), $this->dir);
-        $path = $this->dir . '/blob';
-        file_put_contents($path, 'hello');
+        $token = str_repeat('b', 32);
+        $this->writeDraft($token, 'hello');
 
-        self::assertSame(sha1('hello'), $storage->hash($path));
+        self::assertSame(sha1('hello'), $this->storage()->hash($token));
     }
 
-    public function testPromoteToRenamesFile(): void
+    public function testPromoteToMovesDraft(): void
     {
-        $storage = new DraftStorage($this->catalog(), $this->dir);
-        $src = $this->dir . '/draft';
-        $dst = $this->dir . '/42';
-        file_put_contents($src, 'payload');
+        $token = str_repeat('c', 32);
+        $this->writeDraft($token, 'payload');
 
-        $storage->promoteTo($src, $dst);
+        $this->storage()->promoteTo($token, '42');
 
-        self::assertFileDoesNotExist($src);
-        self::assertSame('payload', file_get_contents($dst));
+        self::assertFileDoesNotExist($this->dir . '/drafts/' . $token);
+        self::assertSame('payload', file_get_contents($this->dir . '/42'));
     }
 }

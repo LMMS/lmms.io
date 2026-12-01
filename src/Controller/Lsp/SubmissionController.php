@@ -152,15 +152,15 @@ final class SubmissionController extends AbstractLspController
             $upload = $form->get('file')->getData();
 
             try {
-                $draftPath = $this->drafts->open($upload);
+                $draft = $this->drafts->open($upload);
 
                 $session = $request->getSession();
                 $session->set(self::DRAFTS, [
                     ...$session->get(self::DRAFTS, []),
-                    basename($draftPath) => ['path' => $draftPath, 'filename' => $upload->getClientOriginalName()],
+                    $draft => $upload->getClientOriginalName(),
                 ]);
 
-                return $this->redirectToRoute('lsp_add_details', ['draft' => basename($draftPath)]);
+                return $this->redirectToRoute('lsp_add_details', ['draft' => $draft]);
             } catch (UnsupportedFileTypeException $e) {
                 $form->get('file')->addError(new FormError($e->getMessage()));
             }
@@ -182,8 +182,8 @@ final class SubmissionController extends AbstractLspController
         $drafts = $session->get(self::DRAFTS, []);
 
         try {
-            ['path' => $draftPath, 'filename' => $filename] = $drafts[$draft] ?? throw new InvalidDraftSubmissionException();
-            $this->drafts->assertResumable($draftPath);
+            $filename = $drafts[$draft] ?? throw new InvalidDraftSubmissionException();
+            $this->drafts->assertResumable($draft);
         } catch (InvalidDraftSubmissionException $e) {
             return $this->errorResponse($e->getMessage(), Response::HTTP_BAD_REQUEST);
         }
@@ -197,7 +197,7 @@ final class SubmissionController extends AbstractLspController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $fileId = $this->submissions->accept($draftPath, $filename, $details, $user);
+                $fileId = $this->submissions->accept($draft, $filename, $details, $user);
             } catch (InvalidSubmissionException $e) {
                 return $this->errorResponse($e->getMessage(), Response::HTTP_UNPROCESSABLE_ENTITY);
             }
@@ -214,7 +214,7 @@ final class SubmissionController extends AbstractLspController
             'form'     => $form,
             'file_id'  => null,
             'filename' => $filename,
-            'size'     => filesize($draftPath),
+            'size'     => $this->drafts->size($draft),
         ]);
     }
 }

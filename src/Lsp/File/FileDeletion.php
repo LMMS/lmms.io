@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace App\Lsp\File;
 
 use Doctrine\ORM\EntityManagerInterface;
+use League\Flysystem\FilesystemOperator;
 
 final class FileDeletion
 {
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
-        private readonly string $lspDataDir,
+        private readonly FilesystemOperator $lspUploadsStorage,
     ) {}
 
     /**
@@ -24,9 +25,6 @@ final class FileDeletion
         $this->entityManager->remove($file);
         $this->entityManager->flush();
 
-        $path = $this->lspDataDir . '/' . $id;
-        if (file_exists($path)) {
-            unlink($path);
-        }
+        $this->lspUploadsStorage->delete((string) $id);
     }
 }

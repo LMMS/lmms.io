@@ -1,0 +1,6 @@
+flysystem:
+    storages:
+        lsp.uploads.storage:
+            adapter: 'local'
+            options:
+                directory: '%env(resolve:LSP_DATA_DIR)%'

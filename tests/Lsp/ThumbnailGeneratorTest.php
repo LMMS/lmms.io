@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Tests\Lsp;
 
 use App\Lsp\File\ThumbnailGenerator;
+use League\Flysystem\Filesystem;
+use League\Flysystem\Local\LocalFilesystemAdapter;
 use PHPUnit\Framework\TestCase;
 
 final class ThumbnailGeneratorTest extends TestCase
@@ -25,6 +27,11 @@ final class ThumbnailGeneratorTest extends TestCase
         rmdir($this->dir);
     }
 
+    private function generator(): ThumbnailGenerator
+    {
+        return new ThumbnailGenerator(new Filesystem(new LocalFilesystemAdapter($this->dir)));
+    }
+
     private function writePng(int $id, int $width, int $height): void
     {
         $im = imagecreatetruecolor($width, $height);
@@ -36,7 +43,7 @@ final class ThumbnailGeneratorTest extends TestCase
     {
         $this->writePng(1, 600, 400);
 
-        $thumb = (new ThumbnailGenerator($this->dir))->generate(1, 'art.png');
+        $thumb = $this->generator()->generate(1, 'art.png');
 
         self::assertNotNull($thumb);
         self::assertStringStartsWith('data:image/png;base64,', $thumb);
@@ -54,25 +61,25 @@ final class ThumbnailGeneratorTest extends TestCase
     {
         file_put_contents($this->dir . '/2', 'fake');
 
-        self::assertNull((new ThumbnailGenerator($this->dir))->generate(2, 'song.wav'));
+        self::assertNull($this->generator()->generate(2, 'song.wav'));
     }
 
     public function testReturnsNullWhenFileMissing(): void
     {
-        self::assertNull((new ThumbnailGenerator($this->dir))->generate(999, 'art.png'));
+        self::assertNull($this->generator()->generate(999, 'art.png'));
     }
 
     public function testReturnsNullWhenImageNarrowerThanThumbWidth(): void
     {
         $this->writePng(3, 100, 100);
 
-        self::assertNull((new ThumbnailGenerator($this->dir))->generate(3, 'art.png'));
+        self::assertNull($this->generator()->generate(3, 'art.png'));
     }
 
     public function testReturnsNullOnUndecodableImage(): void
     {
         file_put_contents($this->dir . '/4', 'not a png');
 
-        self::assertNull((new ThumbnailGenerator($this->dir))->generate(4, 'art.png'));
+        self::assertNull($this->generator()->generate(4, 'art.png'));
     }
 }

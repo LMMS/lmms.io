@@ -9,6 +9,7 @@ use App\Lsp\File\File;
 use App\Lsp\Rating\Rating;
 use App\Security\User;
 use Doctrine\ORM\EntityManagerInterface;
+use League\Flysystem\FilesystemOperator;
 
 final class UserDeletion
 {
@@ -16,7 +17,7 @@ final class UserDeletion
 
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
-        private readonly string $lspDataDir,
+        private readonly FilesystemOperator $lspUploadsStorage,
     ) {}
 
     public function delete(User $user): void
@@ -41,10 +42,7 @@ final class UserDeletion
         });
 
         foreach ($fileIds as $id) {
-            $path = $this->lspDataDir . '/' . $id;
-            if (file_exists($path)) {
-                unlink($path);
-            }
+            $this->lspUploadsStorage->delete((string) $id);
         }
     }
 }
