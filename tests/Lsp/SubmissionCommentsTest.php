@@ -79,4 +79,36 @@ final class SubmissionCommentsTest extends AbstractLspWebTestCase
             (string)$this->client->getResponse()->getContent(),
         );
     }
+
+    public function testCommentsByDeletedUsersAreNotCounted(): void
+    {
+        $this->addComment('lsptest', 'Shown');
+        $this->addComment(null, 'Orphaned');
+
+        $this->client->request('GET', '/lsp', ['action' => 'browse', 'user' => 'lsptest']);
+
+        self::assertSelectorTextSame('a[href="/lsp/' . $this->testFileId . '#comments"]', "1\u{a0}comment");
+    }
+
+    public function testCommentsByDeletedUsersAreNotSearched(): void
+    {
+        $this->addComment('lsptest', 'livecommentmarker');
+        $this->addComment(null, 'orphanedcommentmarker');
+        $fileLink = 'a[href="/lsp/' . $this->testFileId . '"]';
+
+        $this->client->request('GET', '/lsp', ['search' => 'livecommentmarker', 'commentsearch' => '1']);
+        self::assertSelectorExists($fileLink);
+
+        $this->client->request('GET', '/lsp', ['search' => 'orphanedcommentmarker', 'commentsearch' => '1']);
+        self::assertSelectorNotExists($fileLink);
+    }
+
+    private function addComment(?string $login, string $text): void
+    {
+        $this->connection->executeStatement(
+            'INSERT INTO comments (user_id, file_id, text, created_at)
+             VALUES ((SELECT id FROM users WHERE login = :login), :fid, :text, NOW())',
+            ['login' => $login, 'fid' => $this->testFileId, 'text' => $text],
+        );
+    }
 }

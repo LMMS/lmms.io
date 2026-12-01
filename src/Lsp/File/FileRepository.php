@@ -22,7 +22,7 @@ final class FileRepository extends ServiceEntityRepository
     private const ROW_SELECT = 'p.id, l.name AS license, p.size, u.realname, p.filename, u.login,
         c.name AS category, s.name AS subcategory,
         p.downloads, p.createdAt AS insert_date, p.updatedAt AS update_date, p.description,
-        (SELECT COUNT(cm.id) FROM ' . Comment::class . ' cm WHERE cm.file = p) AS comments,
+        (SELECT COUNT(cm.id) FROM ' . Comment::class . ' cm WHERE cm.file = p AND cm.user IS NOT NULL) AS comments,
         (SELECT COUNT(r1.id) FROM ' . Rating::class . ' r1 WHERE r1.file = p) AS rating_count,
         (SELECT COALESCE(AVG(r2.stars), 0) FROM ' . Rating::class . ' r2 WHERE r2.file = p) AS rating';
 
@@ -201,7 +201,7 @@ final class FileRepository extends ServiceEntityRepository
             if ($commentSearch) {
                 $condition->add($qb->expr()->in(
                     'p.id',
-                    'SELECT IDENTITY(sc.file) FROM ' . Comment::class . ' sc WHERE sc.text LIKE :search',
+                    'SELECT IDENTITY(sc.file) FROM ' . Comment::class . ' sc WHERE sc.text LIKE :search AND sc.user IS NOT NULL',
                 ));
             }
 
