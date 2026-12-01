@@ -83,18 +83,17 @@ final class SubmissionMutationTest extends AbstractLspWebTestCase
         ]);
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorExists('form input[name="filename"]');
+        self::assertSelectorExists('form input[name="upload[file]"]');
     }
 
     public function testAddFileRejectsMissingCopyrightAck(): void
     {
-        $this->client->request('POST', '/lsp/add', ['ok' => 'OK'], [], [
-            'PHP_AUTH_USER' => 'lsptest',
-            'PHP_AUTH_PW'   => 'lsptestpass',
-        ]);
+        $this->logIn();
+        $crawler = $this->client->request('GET', '/lsp/add');
+        $this->client->submit($crawler->selectButton('Continue')->form());
 
         self::assertResponseStatusCodeSame(422);
-        self::assertSelectorTextContains('.alert-danger', 'Copyrighted content is forbidden');
+        self::assertAnySelectorTextContains('.invalid-feedback', 'Copyrighted content is forbidden');
     }
 
     public function testDownloadNotFound(): void
@@ -114,14 +113,10 @@ final class SubmissionMutationTest extends AbstractLspWebTestCase
             ['name' => $licenseName],
         );
 
-        $this->client->request('POST', '/lsp/edit/' . $fileId, [
-            'updateok'    => 'OK',
-            'category'    => $pair,
-            'license'     => $licenseName,
-            'description' => 'Updated description',
-        ], [], [
-            'PHP_AUTH_USER' => 'lsptest',
-            'PHP_AUTH_PW'   => 'lsptestpass',
+        $this->submitEdit($fileId, [
+            'file_details[category]'    => $pair,
+            'file_details[license]'     => $licenseName,
+            'file_details[description]' => 'Updated description',
         ]);
 
         self::assertResponseRedirects('/lsp/' . $fileId);
@@ -189,5 +184,15 @@ final class SubmissionMutationTest extends AbstractLspWebTestCase
             'SELECT COUNT(*) FROM ratings WHERE file_id = :id',
             ['id' => $fileId],
         ));
+    }
+
+    /**
+     * @param array<string, string> $values
+     */
+    private function submitEdit(int $fileId, array $values): void
+    {
+        $this->logIn();
+        $crawler = $this->client->request('GET', '/lsp/edit/' . $fileId);
+        $this->client->submit($crawler->selectButton('Save changes')->form($values));
     }
 }

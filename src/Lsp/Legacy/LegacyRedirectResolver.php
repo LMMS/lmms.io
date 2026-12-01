@@ -20,7 +20,7 @@ final readonly class LegacyRedirectResolver
         $fileId = $file !== null ? (int) $file : null;
 
         if ($q->get('comment') === 'add' && $fileId !== null) {
-            return ['lsp_comment', ['id' => $fileId]];
+            return ['lsp_show', ['id' => $fileId, '_fragment' => 'comments']];
         }
 
         if ($q->get('content') === 'delete' && $fileId !== null) {

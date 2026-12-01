@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Controller\Lsp;
 
 use App\Lsp\CategoryRepository;
-use App\Lsp\Comment\CommentRepository;
-use App\Lsp\File\EditMetadata;
 use App\Lsp\File\FileDeletion;
+use App\Lsp\File\FileDetails;
+use App\Lsp\File\FileDetailsType;
 use App\Lsp\File\FileEdit;
 use App\Lsp\File\FileRepository;
 use App\Lsp\Rating\RatingRepository;
@@ -16,9 +16,10 @@ use App\Lsp\Submission\FileTypeCatalog;
 use App\Lsp\Submission\InvalidDraftSubmissionException;
 use App\Lsp\Submission\InvalidSubmissionException;
 use App\Lsp\Submission\FileSubmission;
-use App\Lsp\Submission\SubmissionMetadata;
 use App\Lsp\Submission\UnsupportedFileTypeException;
+use App\Lsp\Submission\UploadType;
 use App\Security\User;
+use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -26,10 +27,11 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 final class SubmissionController extends AbstractLspController
 {
+    private const DRAFTS = 'lsp_drafts';
+
     public function __construct(
         CategoryRepository $categories,
         private readonly FileRepository $files,
-        private readonly CommentRepository $comments,
         private readonly RatingRepository $ratings,
         private readonly FileSubmission $submissions,
         private readonly FileDeletion $fileDeletion,
@@ -57,45 +59,6 @@ final class SubmissionController extends AbstractLspController
         }
 
         return $this->redirectToRoute('lsp_show', ['id' => $id]);
-    }
-
-    #[IsGranted('ROLE_USER')]
-    public function addComment(int $id, Request $request): Response
-    {
-        /** @var User $user */
-        $user = $this->getUser();
-
-        $file = $this->files->findFile($id);
-
-        if ($file === null) {
-            return $this->errorResponse('File not found.', Response::HTTP_NOT_FOUND);
-        }
-
-        if ($request->request->get('addcomment') === 'Comment') {
-            $text = html_entity_decode(trim($request->request->getString('text')));
-
-            if ($text === '') {
-                return $this->render('lsp/add_comment.twig', [
-                    ...$this->categoryNav(),
-                    'file_id'   => $id,
-                    'file_name' => $file->getFilename(),
-                    'titles'    => ['Comment', $file->getFilename()],
-                    'error'     => 'Please type a message.',
-                ]);
-            }
-
-            $this->comments->add($file, $user, $text);
-
-            return $this->redirectToRoute('lsp_show', ['id' => $id]);
-        }
-
-        return $this->render('lsp/add_comment.twig', [
-            ...$this->categoryNav(),
-            'file_id'   => $id,
-            'file_name' => $file->getFilename(),
-            'titles'    => ['Comment', $file->getFilename()],
-            'error'     => null,
-        ]);
     }
 
     #[IsGranted('ROLE_USER')]
@@ -152,9 +115,15 @@ final class SubmissionController extends AbstractLspController
             return $this->errorResponse('You cannot edit this file.', Response::HTTP_FORBIDDEN);
         }
 
-        if ($request->request->get('updateok') === 'OK') {
+        $details = FileDetails::of($file);
+        $form = $this->createForm(FileDetailsType::class, $details, [
+            'extension' => $this->fileTypes->extensionOf($file->getFilename()),
+        ]);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $this->fileEdit->apply($file, EditMetadata::fromRequest($request));
+                $this->fileEdit->apply($file, $details);
             } catch (InvalidSubmissionException $e) {
                 return $this->errorResponse($e->getMessage(), Response::HTTP_UNPROCESSABLE_ENTITY);
             }
@@ -162,97 +131,90 @@ final class SubmissionController extends AbstractLspController
             return $this->redirectToRoute('lsp_show', ['id' => $id]);
         }
 
-        $ext         = $this->fileTypes->extensionOf($file->getFilename());
-        $category    = $file->getCategory()?->getName() ?? '';
-        $subcategory = $file->getSubcategory()?->getName() ?? '';
-
         return $this->render('lsp/edit_file.twig', [
-            ...$this->categoryNav($category, $subcategory),
-            'titles'            => ['Edit', $file->getFilename()],
-            'form_action'       => '/lsp/edit/' . $id,
-            'categories'        => $this->fileTypes->categoriesFor($ext),
-            'selected_category' => $category . ' - ' . $subcategory,
-            'licenses'          => $this->fileTypes->licenses(),
-            'selected_license'  => $file->getLicense()?->getName() ?? '',
-            'file_id'           => $id,
-            'fn'                => $file->getFilename(),
-            'tmpname'           => null,
-            'fsize'             => null,
-            'nocopyright'       => null,
-            'description'       => $file->getDescription() ?? '',
+            ...$this->categoryNav($file->getCategory()?->getName() ?? '', $file->getSubcategory()?->getName() ?? ''),
+            'titles'   => ['Edit', $file->getFilename()],
+            'form'     => $form,
+            'file_id'  => $id,
+            'filename' => $file->getFilename(),
+            'size'     => null,
         ]);
     }
 
     #[IsGranted('ROLE_USER')]
     public function addFile(Request $request): Response
     {
+        $form = $this->createForm(UploadType::class);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            /** @var UploadedFile $upload */
+            $upload = $form->get('file')->getData();
+
+            try {
+                $draftPath = $this->drafts->open($upload);
+
+                $session = $request->getSession();
+                $session->set(self::DRAFTS, [
+                    ...$session->get(self::DRAFTS, []),
+                    basename($draftPath) => ['path' => $draftPath, 'filename' => $upload->getClientOriginalName()],
+                ]);
+
+                return $this->redirectToRoute('lsp_add_details', ['draft' => basename($draftPath)]);
+            } catch (UnsupportedFileTypeException $e) {
+                $form->get('file')->addError(new FormError($e->getMessage()));
+            }
+        }
+
+        return $this->render('lsp/add_file.twig', [
+            ...$this->categoryNav(),
+            'form' => $form,
+        ]);
+    }
+
+    #[IsGranted('ROLE_USER')]
+    public function describeFile(string $draft, Request $request): Response
+    {
         /** @var User $user */
         $user = $this->getUser();
 
-        if ($request->request->get('addfinalok') === 'Add File') {
-            $draftPath = $request->request->getString('tmpname');
+        $session = $request->getSession();
+        $drafts = $session->get(self::DRAFTS, []);
 
-            try {
-                $this->drafts->assertResumable($draftPath);
-            } catch (InvalidDraftSubmissionException $e) {
-                return $this->errorResponse($e->getMessage(), Response::HTTP_BAD_REQUEST);
-            }
+        try {
+            ['path' => $draftPath, 'filename' => $filename] = $drafts[$draft] ?? throw new InvalidDraftSubmissionException();
+            $this->drafts->assertResumable($draftPath);
+        } catch (InvalidDraftSubmissionException $e) {
+            return $this->errorResponse($e->getMessage(), Response::HTTP_BAD_REQUEST);
+        }
 
+        $details = new FileDetails();
+        $details->license = 'Creative Commons (by)';
+        $form = $this->createForm(FileDetailsType::class, $details, [
+            'extension' => $this->fileTypes->extensionOf($filename),
+        ]);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $fileId = $this->submissions->accept(
-                    $draftPath,
-                    SubmissionMetadata::fromRequest($request),
-                    $user,
-                );
+                $fileId = $this->submissions->accept($draftPath, $filename, $details, $user);
             } catch (InvalidSubmissionException $e) {
                 return $this->errorResponse($e->getMessage(), Response::HTTP_UNPROCESSABLE_ENTITY);
             }
 
+            unset($drafts[$draft]);
+            $session->set(self::DRAFTS, $drafts);
+
             return $this->redirectToRoute('lsp_show', ['id' => $fileId]);
         }
 
-        // Step 2: upload received — validate type, move to tmp, show metadata form
-        if ($request->request->get('ok') === 'OK') {
-            if (!$request->request->get('nocopyright')) {
-                return $this->errorResponse('Copyrighted content is forbidden.', Response::HTTP_UNPROCESSABLE_ENTITY);
-            }
-
-            /** @var UploadedFile|null $uploaded */
-            $uploaded = $request->files->get('filename');
-
-            if ($uploaded === null) {
-                return $this->errorResponse('No file specified.', Response::HTTP_UNPROCESSABLE_ENTITY);
-            }
-
-            $originalName = $uploaded->getClientOriginalName();
-            $fileSize = $uploaded->getSize();
-
-            try {
-                $draftPath = $this->drafts->open($uploaded);
-            } catch (UnsupportedFileTypeException $e) {
-                return $this->errorResponse($e->getMessage(), Response::HTTP_UNPROCESSABLE_ENTITY);
-            }
-
-            return $this->render('lsp/edit_file.twig', [
-                ...$this->categoryNav(),
-                'titles'      => ['<a href="/lsp/add">Add File</a>', htmlspecialchars($originalName)],
-                'form_action' => '/lsp/add',
-                'categories'       => $this->fileTypes->categoriesFor($this->fileTypes->extensionOf($originalName)),
-                'selected_category' => '',
-                'licenses'         => $this->fileTypes->licenses(),
-                'selected_license' => 'Creative Commons (by)',
-                'file_id'          => null,
-                'fn'               => $originalName,
-                'tmpname'          => $draftPath,
-                'fsize'            => $fileSize,
-                'nocopyright'      => $request->request->get('nocopyright'),
-                'description'      => '',
-            ]);
-        }
-
-        // Step 1: show upload form
-        return $this->render('lsp/add_file.twig', [
+        return $this->render('lsp/edit_file.twig', [
             ...$this->categoryNav(),
+            'titles'   => ['<a href="/lsp/add">Add File</a>', htmlspecialchars($filename)],
+            'form'     => $form,
+            'file_id'  => null,
+            'filename' => $filename,
+            'size'     => filesize($draftPath),
         ]);
     }
 }

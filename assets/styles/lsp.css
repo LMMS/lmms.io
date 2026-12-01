@@ -1297,6 +1297,12 @@ a.lsp-action-danger:hover {
 }
 
 /* logged out: the same field, leading to the login page */
+.lsp-reply-error {
+  margin: 0;
+  padding: 0 16px 8px;
+  color: var(--danger-text);
+}
+
 .lsp-reply-guest {
   display: flex;
   align-items: center;

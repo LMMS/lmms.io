@@ -77,7 +77,7 @@ final class BrowseControllerTest extends AbstractLspWebTestCase
             'content=add'      => [['content' => 'add'], '/lsp/add'],
             'content=update'   => [['content' => 'update', 'file' => '7'], '/lsp/edit/7'],
             'content=delete'   => [['content' => 'delete', 'file' => '9'], '/lsp/delete/9'],
-            'comment=add'      => [['comment' => 'add', 'file' => '3'], '/lsp/comment/3'],
+            'comment=add'      => [['comment' => 'add', 'file' => '3'], '/lsp/3#comments'],
             'account=settings' => [['account' => 'settings'], '/lsp/settings'],
             'rate=5&file=12'   => [['rate' => '5', 'file' => '12'], '/lsp/rate/12/5'],
             'rate=1&file=99'   => [['rate' => '1', 'file' => '99'], '/lsp/rate/99/1'],

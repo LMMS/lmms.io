@@ -14,7 +14,7 @@ final class UnsupportedFileTypeException extends \RuntimeException
         public readonly array $allowedExtensions,
     ) {
         parent::__construct(sprintf(
-            'File type <strong>%s</strong> is not permitted. Allowed: %s',
+            'File type %s is not permitted. Allowed: %s',
             $extension,
             implode(', ', $allowedExtensions),
         ));

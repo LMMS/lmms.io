@@ -6,6 +6,7 @@ namespace App\Lsp\Submission;
 
 use App\Lsp\CategoryRepository;
 use App\Lsp\File\File;
+use App\Lsp\File\FileDetails;
 use App\Security\User;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -28,17 +29,17 @@ final class FileSubmission
      *
      * @throws InvalidSubmissionException when the category or license isn't one we know
      */
-    public function accept(string $draftPath, SubmissionMetadata $meta, User $user): int
+    public function accept(string $draftPath, string $filename, FileDetails $details, User $user): int
     {
         $file = new File(
-            filename:    $meta->filename,
+            filename:    $filename,
             user:        $user,
-            subcategory: $this->categories->resolveCombined($meta->categorySubcategory)
+            subcategory: $this->categories->resolveCombined($details->category)
                 ?? throw new InvalidSubmissionException(),
-            license:     $this->fileTypes->licenseByName($meta->licenseName)
+            license:     $this->fileTypes->licenseByName($details->license)
                 ?? throw new InvalidSubmissionException(),
-            description: $meta->description,
-            size:        $meta->size,
+            description: $details->description,
+            size:        filesize($draftPath),
             hash:        $this->drafts->hash($draftPath),
         );
 

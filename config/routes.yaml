@@ -80,8 +80,10 @@ lsp_rate:
 
 lsp_comment:
     path: /lsp/comment/{id}
-    controller: App\Controller\Lsp\SubmissionController::addComment
-    methods: [GET, POST]
+    controller: Symfony\Bundle\FrameworkBundle\Controller\RedirectController
+    defaults:
+        route: lsp_show
+        permanent: true
     requirements:
         id: '\d+'
 
@@ -103,6 +105,13 @@ lsp_add:
     path: /lsp/add
     controller: App\Controller\Lsp\SubmissionController::addFile
     methods: [GET, POST]
+
+lsp_add_details:
+    path: /lsp/add/{draft}
+    controller: App\Controller\Lsp\SubmissionController::describeFile
+    methods: [GET, POST]
+    requirements:
+        draft: '[0-9a-f]{32}'
 
 lsp_download:
     path: /lsp/download/{id}

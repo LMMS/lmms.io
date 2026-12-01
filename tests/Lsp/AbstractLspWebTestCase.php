@@ -99,17 +99,26 @@ abstract class AbstractLspWebTestCase extends WebTestCase
     /**
      * @return array{0: string, 1: int, 2: int} {"Category - Subcategory", categoryId, subcategoryId}
      */
-    protected function pickCategoryPair(): array
+    protected function pickCategoryPair(string $extension = '.mmpz'): array
     {
         $row = $this->connection->fetchAssociative(
             'SELECT categories.id AS cid, categories.name AS cname,
                     subcategories.id AS sid, subcategories.name AS sname
-             FROM subcategories
-             INNER JOIN categories ON categories.id = subcategories.category_id
+             FROM filetypes
+             INNER JOIN categories ON categories.id = filetypes.category_id
+             INNER JOIN subcategories ON subcategories.category_id = categories.id
+             WHERE filetypes.extension = :ext
              LIMIT 1',
+            ['ext' => $extension],
         );
 
         return [$row['cname'] . ' - ' . $row['sname'], (int) $row['cid'], (int) $row['sid']];
+    }
+
+    protected function logIn(string $login = 'lsptest', string $password = 'lsptestpass'): void
+    {
+        $this->client->setServerParameter('PHP_AUTH_USER', $login);
+        $this->client->setServerParameter('PHP_AUTH_PW', $password);
     }
 
     protected function pickLicenseName(): string

@@ -20,14 +20,14 @@ final class FileEdit
     /**
      * @throws InvalidSubmissionException when the category or license isn't one we know
      */
-    public function apply(File $file, EditMetadata $meta): void
+    public function apply(File $file, FileDetails $details): void
     {
         $file->edit(
-            $this->categories->resolveCombined($meta->categorySubcategory)
+            $this->categories->resolveCombined($details->category)
                 ?? throw new InvalidSubmissionException(),
-            $this->fileTypes->licenseByName($meta->licenseName)
+            $this->fileTypes->licenseByName($details->license)
                 ?? throw new InvalidSubmissionException(),
-            $meta->description,
+            $details->description,
         );
 
         $this->entityManager->flush();

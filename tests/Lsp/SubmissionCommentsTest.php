@@ -21,41 +21,57 @@ final class SubmissionCommentsTest extends AbstractLspWebTestCase
         parent::tearDown();
     }
 
+    public function testOldCommentUrlRedirectsToFile(): void
+    {
+        $this->client->request('GET', '/lsp/comment/' . $this->testFileId);
+
+        self::assertResponseRedirects('/lsp/' . $this->testFileId, 301);
+    }
+
     public function testCommentRequiresLogin(): void
     {
-        $this->client->request('GET', '/lsp/comment/1');
+        $this->client->request('GET', '/lsp/' . $this->testFileId);
 
-        self::assertResponseRedirects('/lsp/login');
+        self::assertSelectorExists('.lsp-reply-guest');
+        self::assertSelectorNotExists('form.lsp-reply');
     }
 
     public function testCommentFormShownWhenLoggedIn(): void
     {
-        $this->client->request('GET', '/lsp/comment/' . $this->testFileId, [], [], [
-            'PHP_AUTH_USER' => 'lsptest',
-            'PHP_AUTH_PW'   => 'lsptestpass',
-        ]);
+        $this->logIn();
+        $this->client->request('GET', '/lsp/' . $this->testFileId);
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorExists('form textarea[name="text"]');
+        self::assertSelectorExists('form.lsp-reply textarea[name="comment[text]"]');
     }
 
     public function testCommentRejectsEmptyText(): void
     {
-        $this->client->request('POST', '/lsp/comment/' . $this->testFileId, ['addcomment' => 'Comment', 'text' => ''], [], [
+        $this->submitComment('');
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.lsp-reply-error', 'Please type a message');
+    }
+
+    public function testCommentRequiresCsrfToken(): void
+    {
+        $this->client->request('POST', '/lsp/' . $this->testFileId, ['comment' => ['text' => 'Hi']], [], [
             'PHP_AUTH_USER' => 'lsptest',
             'PHP_AUTH_PW'   => 'lsptestpass',
         ]);
 
-        self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.alert-danger', 'Please type a message');
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame(0, (int) $this->connection->fetchOne(
+            'SELECT COUNT(*) FROM comments WHERE file_id = :id',
+            ['id' => $this->testFileId],
+        ));
     }
 
     public function testCommentWithHtmlEntitiesIsDecodedBeforeStorage(): void
     {
-        $this->client->request('POST', '/lsp/comment/' . $this->testFileId, [
-            'addcomment' => 'Comment',
-            'text'       => 'AT&amp;T makes &lt;great&gt; music',
-        ], [], ['PHP_AUTH_USER' => 'lsptest', 'PHP_AUTH_PW' => 'lsptestpass']);
+        $this->submitComment('AT&amp;T makes &lt;great&gt; music');
+
+        self::assertResponseRedirects('/lsp/' . $this->testFileId . '#comments');
 
         self::assertSame('AT&T makes <great> music', $this->connection->fetchOne(
             'SELECT text FROM comments WHERE user_id = (SELECT id FROM users WHERE login = :login) ORDER BY created_at DESC LIMIT 1',
@@ -101,6 +117,14 @@ final class SubmissionCommentsTest extends AbstractLspWebTestCase
 
         $this->client->request('GET', '/lsp', ['search' => 'orphanedcommentmarker', 'commentsearch' => '1']);
         self::assertSelectorNotExists($fileLink);
+    }
+
+    private function submitComment(string $text): void
+    {
+        $this->logIn();
+
+        $crawler = $this->client->request('GET', '/lsp/' . $this->testFileId);
+        $this->client->submit($crawler->filter('form.lsp-reply')->form(['comment[text]' => $text]));
     }
 
     private function addComment(?string $login, string $text): void

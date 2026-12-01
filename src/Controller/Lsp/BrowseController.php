@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Controller\Lsp;
 
 use App\Lsp\CategoryRepository;
+use App\Lsp\Comment\CommentInput;
+use App\Lsp\Comment\CommentRepository;
+use App\Lsp\Comment\CommentType;
 use App\Lsp\Legacy\LegacyRedirectResolver;
 use App\Lsp\File\FileRepository;
 use App\Security\User;
@@ -17,6 +20,7 @@ final class BrowseController extends AbstractLspController
         CategoryRepository $categories,
         private readonly FileRepository $files,
         private readonly LegacyRedirectResolver $legacyRedirects,
+        private readonly CommentRepository $comments,
     ) {
         parent::__construct($categories);
     }
@@ -62,7 +66,7 @@ final class BrowseController extends AbstractLspController
         ]);
     }
 
-    public function show(int $id): Response
+    public function show(int $id, Request $request): Response
     {
         /** @var User|null $user */
         $user = $this->getUser();
@@ -72,13 +76,32 @@ final class BrowseController extends AbstractLspController
         if ($row === null) {
             return $this->render('lsp/show_file.twig', [
                 ...$this->categoryNav(),
-                'rows' => [],
+                'rows'         => [],
+                'comment_form' => null,
             ], new Response('', Response::HTTP_NOT_FOUND));
+        }
+
+        $commentForm = null;
+
+        if ($user !== null) {
+            $comment = new CommentInput();
+            $commentForm = $this->createForm(CommentType::class, $comment, [
+                'action' => $this->generateUrl('lsp_show', ['id' => $id, '_fragment' => 'comments']),
+            ]);
+            $commentForm->handleRequest($request);
+
+            if ($commentForm->isSubmitted() && $commentForm->isValid()) {
+                $file = $this->files->findFile($id) ?? throw $this->createNotFoundException();
+                $this->comments->add($file, $user, $comment->text);
+
+                return $this->redirectToRoute('lsp_show', ['id' => $id, '_fragment' => 'comments']);
+            }
         }
 
         return $this->render('lsp/show_file.twig', [
             ...$this->categoryNav($row['category'], $row['subcategory']),
-            'rows' => [$row],
+            'rows'         => [$row],
+            'comment_form' => $commentForm,
         ]);
     }
 }
