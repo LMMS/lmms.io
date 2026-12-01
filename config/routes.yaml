@@ -94,6 +94,11 @@ lsp_delete:
     requirements:
         id: '\d+'
 
+lsp_delete_user:
+    path: /lsp/users/{login}
+    controller: App\Controller\Lsp\UserAdminController::deleteUser
+    methods: [DELETE]
+
 lsp_edit:
     path: /lsp/edit/{id}
     controller: App\Controller\Lsp\SubmissionController::editFile

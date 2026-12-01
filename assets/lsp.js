@@ -67,6 +67,41 @@ document.addEventListener('change', (event) => {
 });
 
 /*
+ * Ask before submitting a destructive form:
+ *   data-confirm-message   yes/no question
+ *   data-confirm-text      text the user must type to continue
+ *   data-confirm-prompt    what to ask for it (default: "Type … to confirm.")
+ *   data-confirm-mismatch  shown when the typed text doesn't match
+ *   data-confirm-field     form field that receives the typed text
+ */
+function confirmed({ confirmMessage, confirmText, confirmPrompt, confirmMismatch }) {
+    if (confirmMessage && !confirm(confirmMessage)) {
+        return false;
+    }
+    if (confirmText === undefined) {
+        return true;
+    }
+
+    const typed = prompt(confirmPrompt ?? `Type ${confirmText} to confirm.`);
+    if (typed !== null && typed !== confirmText && confirmMismatch) {
+        alert(confirmMismatch);
+    }
+    return typed === confirmText;
+}
+
+document.addEventListener('submit', (event) => {
+    const { dataset, elements } = event.target;
+    if (!confirmed(dataset)) {
+        event.preventDefault();
+        return;
+    }
+
+    if (dataset.confirmField) {
+        elements[dataset.confirmField].value = dataset.confirmText;
+    }
+});
+
+/*
  * "/" jumps to the search, unless the user is already typing somewhere
  */
 const searchInput = document.querySelector('.lsp-search input[name=search]');

@@ -34,6 +34,9 @@
         <div class="lsp-feed-title">
             <h1 class="lsp-title">{{ title }}</h1>
             <span class="lsp-feed-tally">{{ tally }}</span>
+            {% if browse_user and is_admin and browse_user != username %}
+                {{ lsp.delete_user_button(browse_user) }}
+            {% endif %}
         </div>
         <nav class="lsp-sort" aria-label="Sort by">
             {% for key, label in {date: 'New', downloads: 'Popular', rating: 'Top rated'} %}

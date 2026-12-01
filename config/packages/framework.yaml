@@ -4,6 +4,8 @@ framework:
     # Note that the session will be started ONLY if you read or write from it.
     session: true
 
+    http_method_override: true
+
     error_controller: App\Controller\ExceptionController::showError
 
     http_client:

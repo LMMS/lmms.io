@@ -943,8 +943,26 @@ a.lsp-action:hover {
   color: var(--fg);
 }
 
+button.lsp-action {
+  border: 0;
+}
+
+button.lsp-action:hover {
+  background: color-mix(in srgb, var(--lsp-surface-2), var(--fg) 8%);
+}
+
+.lsp-inline-form {
+  display: contents;
+}
+
+.lsp-uploader .lsp-inline-form .lsp-action {
+  align-self: flex-start;
+  margin-top: 8px;
+}
+
 .lsp-action-danger,
-a.lsp-action-danger:hover {
+a.lsp-action-danger:hover,
+button.lsp-action-danger:hover {
   color: var(--danger-text);
 }
 

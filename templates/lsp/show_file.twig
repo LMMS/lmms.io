@@ -136,6 +136,9 @@
                 <div>
                     <strong>{{ rs.realname ?: rs.login }}</strong>
                     <a href="/lsp?action=browse&amp;user={{ rs.login|escape('url') }}">See all uploads by @{{ rs.login }}</a>
+                    {% if is_admin and rs.login != username %}
+                        {{ lsp.delete_user_button(rs.login) }}
+                    {% endif %}
                 </div>
             </section>
             <section>

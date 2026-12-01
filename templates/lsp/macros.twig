@@ -17,6 +17,20 @@
     <time datetime="{{ date|date('c') }}" title="{{ date|date('Y-m-d H:i') }}">{{ date|lsp_ago }}</time>
 {% endmacro %}
 
+{% macro delete_user_button(login) %}
+    <form class="lsp-inline-form" action="{{ path('lsp_delete_user', {login: login}) }}" method="post"
+          data-confirm-message="Delete @{{ login }} and all their uploads, comments and ratings? This also deletes everyone else's comments and ratings on their uploads, and cannot be undone."
+          data-confirm-text="{{ login }}"
+          data-confirm-prompt="Type the login {{ login }} to confirm."
+          data-confirm-mismatch="That doesn't match. Nothing was deleted."
+          data-confirm-field="confirmation">
+        <input type="hidden" name="_method" value="DELETE">
+        <input type="hidden" name="confirmation" value="">
+        <input type="hidden" name="_token" value="{{ csrf_token('delete-user') }}">
+        <button type="submit" class="lsp-action lsp-action-danger">{{ ux_icon('lucide:trash-2') }} Delete user</button>
+    </form>
+{% endmacro %}
+
 {% macro user_link(login, realname = '') %}
     <a class="lsp-user" href="/lsp?action=browse&amp;user={{ login|escape('url') }}">{{ realname ?: login }}</a>
 {% endmacro %}
