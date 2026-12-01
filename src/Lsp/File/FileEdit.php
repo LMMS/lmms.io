@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Lsp\File;
 
-use App\Lsp\CategoryRepository;
+use App\Lsp\Category\CategoryRepository;
 use App\Lsp\Submission\FileTypeCatalog;
 use App\Lsp\Submission\InvalidSubmissionException;
 use Doctrine\ORM\EntityManagerInterface;

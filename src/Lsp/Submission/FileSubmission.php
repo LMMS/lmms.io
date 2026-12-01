@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Lsp\Submission;
 
-use App\Lsp\CategoryRepository;
+use App\Lsp\Category\CategoryRepository;
 use App\Lsp\File\File;
 use App\Lsp\File\FileDetails;
 use App\Security\User;

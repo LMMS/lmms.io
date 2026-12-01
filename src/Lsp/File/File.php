@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Lsp\File;
 
-use App\Lsp\Category;
-use App\Lsp\License;
-use App\Lsp\Subcategory;
+use App\Lsp\Category\Category;
+use App\Lsp\Category\Subcategory;
+use App\Lsp\License\License;
 use App\Security\User;
 use Doctrine\ORM\Mapping as ORM;
 

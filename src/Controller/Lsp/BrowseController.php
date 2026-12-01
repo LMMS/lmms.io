@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Controller\Lsp;
 
-use App\Lsp\CategoryRepository;
+use App\Lsp\Category\CategoryRepository;
 use App\Lsp\Comment\CommentInput;
 use App\Lsp\Comment\CommentRepository;
 use App\Lsp\Comment\CommentType;
-use App\Lsp\Legacy\LegacyRedirectResolver;
 use App\Lsp\File\FileRepository;
+use App\Lsp\Legacy\LegacyRedirectResolver;
 use App\Security\User;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;

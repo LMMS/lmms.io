@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Lsp\Submission;
 
-use App\Lsp\Category;
+use App\Lsp\Category\Category;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity]

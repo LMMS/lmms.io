@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Lsp;
 
-use App\Lsp\CategoryRepository;
+use App\Lsp\Category\CategoryRepository;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
 

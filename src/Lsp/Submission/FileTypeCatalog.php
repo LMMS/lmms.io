@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Lsp\Submission;
 
-use App\Lsp\License;
-use App\Lsp\Subcategory;
+use App\Lsp\Category\Subcategory;
+use App\Lsp\License\License;
 use Doctrine\ORM\EntityManagerInterface;
 
 final class FileTypeCatalog

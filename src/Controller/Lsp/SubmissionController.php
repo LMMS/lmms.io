@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Lsp;
 
-use App\Lsp\CategoryRepository;
+use App\Lsp\Category\CategoryRepository;
 use App\Lsp\File\FileDeletion;
 use App\Lsp\File\FileDetails;
 use App\Lsp\File\FileDetailsType;
@@ -12,10 +12,10 @@ use App\Lsp\File\FileEdit;
 use App\Lsp\File\FileRepository;
 use App\Lsp\Rating\RatingRepository;
 use App\Lsp\Submission\DraftStorage;
+use App\Lsp\Submission\FileSubmission;
 use App\Lsp\Submission\FileTypeCatalog;
 use App\Lsp\Submission\InvalidDraftSubmissionException;
 use App\Lsp\Submission\InvalidSubmissionException;
-use App\Lsp\Submission\FileSubmission;
 use App\Lsp\Submission\UnsupportedFileTypeException;
 use App\Lsp\Submission\UploadType;
 use App\Security\User;

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Lsp\Account;
 
-use App\Lsp\UserRepository;
 use App\Security\User;
+use App\Security\UserRepository;
 use Symfony\Component\PasswordHasher\Hasher\PasswordHasherFactoryInterface;
 
 final class AccountService

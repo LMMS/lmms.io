@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Lsp;
+namespace App\Lsp\Category;
 
 use App\Lsp\File\File;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;

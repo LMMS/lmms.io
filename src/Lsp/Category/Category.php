@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Lsp;
+namespace App\Lsp\Category;
 
 use Doctrine\ORM\Mapping as ORM;
 

@@ -7,7 +7,7 @@ namespace App\Controller\Lsp;
 use App\Lsp\Account\AccountService;
 use App\Lsp\Account\RegistrationAttempt;
 use App\Lsp\Account\SettingsUpdate;
-use App\Lsp\CategoryRepository;
+use App\Lsp\Category\CategoryRepository;
 use App\Security\User;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
