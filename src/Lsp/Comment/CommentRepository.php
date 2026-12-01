@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Lsp\Comment;
 
-use App\Lsp\Project\Project;
+use App\Lsp\File\File;
 use App\Security\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
@@ -19,9 +19,9 @@ final class CommentRepository extends ServiceEntityRepository
         parent::__construct($registry, Comment::class);
     }
 
-    public function add(Project $project, User $user, string $text): void
+    public function add(File $file, User $user, string $text): void
     {
-        $this->getEntityManager()->persist(new Comment($project, $user, $text));
+        $this->getEntityManager()->persist(new Comment($file, $user, $text));
         $this->getEntityManager()->flush();
     }
 }

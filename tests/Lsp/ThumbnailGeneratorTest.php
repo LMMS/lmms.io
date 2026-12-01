@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Lsp;
 
-use App\Lsp\Project\ThumbnailGenerator;
+use App\Lsp\File\ThumbnailGenerator;
 use PHPUnit\Framework\TestCase;
 
 final class ThumbnailGeneratorTest extends TestCase

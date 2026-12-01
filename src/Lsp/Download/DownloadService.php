@@ -4,28 +4,28 @@ declare(strict_types=1);
 
 namespace App\Lsp\Download;
 
-use App\Lsp\Project\Project;
-use App\Lsp\Project\ProjectRepository;
+use App\Lsp\File\File;
+use App\Lsp\File\FileRepository;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\ResponseHeaderBag;
 
 final class DownloadService
 {
     public function __construct(
-        private readonly ProjectRepository $projects,
+        private readonly FileRepository $files,
         private readonly string $lspDataDir,
     ) {}
 
     /**
-     * Browser download: looks up the project by id, optionally bumps the
+     * Browser download: looks up the file by id, optionally bumps the
      * popularity counter, and streams the blob as an attachment. Returns
      * null when either the row or the on-disk blob is missing.
      */
     public function serveById(int $id, bool $countDownload): ?BinaryFileResponse
     {
-        $project = $this->projects->find($id);
+        $file = $this->files->find($id);
 
-        return $project !== null ? $this->build($project, $countDownload) : null;
+        return $file !== null ? $this->build($file, $countDownload) : null;
     }
 
     /**
@@ -35,25 +35,25 @@ final class DownloadService
      */
     public function serveByHash(string $hash, bool $countDownload): ?BinaryFileResponse
     {
-        $project = $this->projects->findOneByHash($hash);
+        $file = $this->files->findOneByHash($hash);
 
-        return $project !== null ? $this->build($project, $countDownload) : null;
+        return $file !== null ? $this->build($file, $countDownload) : null;
     }
 
-    private function build(Project $project, bool $countDownload): ?BinaryFileResponse
+    private function build(File $file, bool $countDownload): ?BinaryFileResponse
     {
-        $path = $this->lspDataDir . '/' . $project->getId();
+        $path = $this->lspDataDir . '/' . $file->getId();
 
         if (!file_exists($path)) {
             return null;
         }
 
         if ($countDownload) {
-            $this->projects->incrementDownloads($project);
+            $this->files->incrementDownloads($file);
         }
 
         $response = new BinaryFileResponse($path);
-        $response->setContentDisposition(ResponseHeaderBag::DISPOSITION_ATTACHMENT, $project->getFilename());
+        $response->setContentDisposition(ResponseHeaderBag::DISPOSITION_ATTACHMENT, $file->getFilename());
 
         return $response;
     }

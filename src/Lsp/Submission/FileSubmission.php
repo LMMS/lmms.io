@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Lsp\Submission;
 
 use App\Lsp\CategoryRepository;
-use App\Lsp\Project\Project;
+use App\Lsp\File\File;
 use App\Security\User;
 use Doctrine\ORM\EntityManagerInterface;
 
-final class ProjectSubmission
+final class FileSubmission
 {
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
@@ -21,7 +21,7 @@ final class ProjectSubmission
 
     /**
      * Resolves the form's category/subcategory/license names, inserts the
-     * project row, then renames the draft's tmp file to the new row id under
+     * file row, then renames the draft's tmp file to the new row id under
      * the data dir. The insert + promote pair is coupled — the on-disk name
      * is the freshly minted DB id — and a caller forgetting either leaves the
      * system in an inconsistent state.
@@ -30,7 +30,7 @@ final class ProjectSubmission
      */
     public function accept(string $draftPath, SubmissionMetadata $meta, User $user): int
     {
-        $project = new Project(
+        $file = new File(
             filename:    $meta->filename,
             user:        $user,
             subcategory: $this->categories->resolveCombined($meta->categorySubcategory)
@@ -42,11 +42,11 @@ final class ProjectSubmission
             hash:        $this->drafts->hash($draftPath),
         );
 
-        $this->entityManager->persist($project);
+        $this->entityManager->persist($file);
         $this->entityManager->flush();
 
-        $this->drafts->promoteTo($draftPath, $this->lspDataDir . '/' . $project->getId());
+        $this->drafts->promoteTo($draftPath, $this->lspDataDir . '/' . $file->getId());
 
-        return $project->getId();
+        return $file->getId();
     }
 }

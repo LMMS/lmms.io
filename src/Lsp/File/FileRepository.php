@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Lsp\Project;
+namespace App\Lsp\File;
 
 use App\Lsp\Comment\Comment;
 use App\Lsp\Rating\Rating;
@@ -12,9 +12,9 @@ use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
- * @extends ServiceEntityRepository<Project>
+ * @extends ServiceEntityRepository<File>
  */
-final class ProjectRepository extends ServiceEntityRepository
+final class FileRepository extends ServiceEntityRepository
 {
     public const PAGE_SIZE = 25;
 
@@ -22,16 +22,16 @@ final class ProjectRepository extends ServiceEntityRepository
     private const ROW_SELECT = 'p.id, l.name AS license, p.size, u.realname, p.filename, u.login,
         c.name AS category, s.name AS subcategory,
         p.downloads, p.createdAt AS insert_date, p.updatedAt AS update_date, p.description,
-        (SELECT COUNT(cm.id) FROM ' . Comment::class . ' cm WHERE cm.project = p) AS comments,
-        (SELECT COUNT(r1.id) FROM ' . Rating::class . ' r1 WHERE r1.project = p) AS rating_count,
-        (SELECT COALESCE(AVG(r2.stars), 0) FROM ' . Rating::class . ' r2 WHERE r2.project = p) AS rating';
+        (SELECT COUNT(cm.id) FROM ' . Comment::class . ' cm WHERE cm.file = p) AS comments,
+        (SELECT COUNT(r1.id) FROM ' . Rating::class . ' r1 WHERE r1.file = p) AS rating_count,
+        (SELECT COALESCE(AVG(r2.stars), 0) FROM ' . Rating::class . ' r2 WHERE r2.file = p) AS rating';
 
     public function __construct(
         ManagerRegistry $registry,
         private readonly ProjectMetadata $projectMetadata,
         private readonly ThumbnailGenerator $thumbnails,
     ) {
-        parent::__construct($registry, Project::class);
+        parent::__construct($registry, File::class);
     }
 
     public function search(
@@ -99,7 +99,7 @@ final class ProjectRepository extends ServiceEntityRepository
         return $this->getEntityManager()->createQuery(
             'SELECT p.filename AS fname, p.hash, c.name AS catname, s.name AS subcatname,
                 p.size, p.updatedAt AS date, u.login AS author
-            FROM ' . Project::class . ' p
+            FROM ' . File::class . ' p
             JOIN p.category c
             JOIN p.subcategory s
             JOIN p.user u
@@ -108,7 +108,7 @@ final class ProjectRepository extends ServiceEntityRepository
     }
 
     // Null also when its category, subcategory or license is gone
-    public function findProject(int $id): ?Project
+    public function findFile(int $id): ?File
     {
         return $this->createQueryBuilder('p')
             ->addSelect('c', 's', 'l')
@@ -121,18 +121,18 @@ final class ProjectRepository extends ServiceEntityRepository
             ->getOneOrNullResult();
     }
 
-    public function findOneByHash(string $hash): ?Project
+    public function findOneByHash(string $hash): ?File
     {
         return $this->findOneBy(['hash' => $hash]);
     }
 
     // In SQL, so concurrent downloads don't lose increments
-    public function incrementDownloads(Project $project): void
+    public function incrementDownloads(File $file): void
     {
         $this->getEntityManager()->createQuery(
-            'UPDATE ' . Project::class . ' p SET p.downloads = p.downloads + 1 WHERE p.id = :id',
+            'UPDATE ' . File::class . ' p SET p.downloads = p.downloads + 1 WHERE p.id = :id',
         )
-            ->setParameter('id', $project->getId())
+            ->setParameter('id', $file->getId())
             ->execute();
     }
 
@@ -143,8 +143,8 @@ final class ProjectRepository extends ServiceEntityRepository
                 IDENTITY(p.user) AS fileuser, cm.createdAt AS date, cm.text
             FROM ' . Comment::class . ' cm
             JOIN cm.user u
-            JOIN cm.project p
-            WHERE cm.project = :fileId
+            JOIN cm.file p
+            WHERE cm.file = :fileId
             ORDER BY cm.createdAt',
         )
             ->setParameter('fileId', $fileId)
@@ -154,7 +154,7 @@ final class ProjectRepository extends ServiceEntityRepository
     private function getUserRating(int $fileId, int $userId): int
     {
         $rating = $this->getEntityManager()->getRepository(Rating::class)
-            ->findOneBy(['project' => $fileId, 'user' => $userId]);
+            ->findOneBy(['file' => $fileId, 'user' => $userId]);
 
         return $rating?->getStars() ?? 0;
     }
@@ -201,7 +201,7 @@ final class ProjectRepository extends ServiceEntityRepository
             if ($commentSearch) {
                 $condition->add($qb->expr()->in(
                     'p.id',
-                    'SELECT IDENTITY(sc.project) FROM ' . Comment::class . ' sc WHERE sc.text LIKE :search',
+                    'SELECT IDENTITY(sc.file) FROM ' . Comment::class . ' sc WHERE sc.text LIKE :search',
                 ));
             }
 

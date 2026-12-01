@@ -6,7 +6,7 @@ namespace App\Controller\Lsp;
 
 use App\Lsp\CategoryRepository;
 use App\Lsp\Legacy\LegacyRedirectResolver;
-use App\Lsp\Project\ProjectRepository;
+use App\Lsp\File\FileRepository;
 use App\Security\User;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -15,7 +15,7 @@ final class BrowseController extends AbstractLspController
 {
     public function __construct(
         CategoryRepository $categories,
-        private readonly ProjectRepository $projects,
+        private readonly FileRepository $files,
         private readonly LegacyRedirectResolver $legacyRedirects,
     ) {
         parent::__construct($categories);
@@ -38,7 +38,7 @@ final class BrowseController extends AbstractLspController
         $page          = max(0, (int) $request->query->get('page', 0));
         $commentSearch = (bool) $request->query->get('commentsearch', false);
 
-        [$count, $rows] = $this->projects->search(
+        [$count, $rows] = $this->files->search(
             category: $category,
             subcategory: $subcategory,
             search: $search,
@@ -54,7 +54,7 @@ final class BrowseController extends AbstractLspController
             'rows'          => $rows,
             'count'         => $count,
             'page'          => $page,
-            'page_size'     => ProjectRepository::PAGE_SIZE,
+            'page_size'     => FileRepository::PAGE_SIZE,
             'sort'          => $sort,
             'search'        => $search,
             'commentsearch' => $commentSearch,
@@ -67,7 +67,7 @@ final class BrowseController extends AbstractLspController
         /** @var User|null $user */
         $user = $this->getUser();
 
-        $row = $this->projects->findById($id, $user?->getId());
+        $row = $this->files->findById($id, $user?->getId());
 
         if ($row === null) {
             return $this->render('lsp/show_file.twig', [

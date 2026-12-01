@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace App\Lsp\Project;
+namespace App\Lsp\File;
 
 use App\Lsp\CategoryRepository;
 use App\Lsp\Submission\FileTypeCatalog;
 use App\Lsp\Submission\InvalidSubmissionException;
 use Doctrine\ORM\EntityManagerInterface;
 
-final class ProjectEdit
+final class FileEdit
 {
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
@@ -20,9 +20,9 @@ final class ProjectEdit
     /**
      * @throws InvalidSubmissionException when the category or license isn't one we know
      */
-    public function apply(Project $project, EditMetadata $meta): void
+    public function apply(File $file, EditMetadata $meta): void
     {
-        $project->edit(
+        $file->edit(
             $this->categories->resolveCombined($meta->categorySubcategory)
                 ?? throw new InvalidSubmissionException(),
             $this->fileTypes->licenseByName($meta->licenseName)

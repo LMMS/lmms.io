@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Lsp;
 
-use App\Lsp\Project\Project;
+use App\Lsp\File\File;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -26,7 +26,7 @@ final class CategoryRepository extends ServiceEntityRepository
         $rows = $this->getEntityManager()->createQuery(
             'SELECT c.id, c.name, COUNT(p.id) AS file_count
             FROM ' . Category::class . ' c
-            LEFT JOIN ' . Project::class . ' p WITH p.category = c
+            LEFT JOIN ' . File::class . ' p WITH p.category = c
             GROUP BY c.id, c.name
             ORDER BY c.id',
         )->getArrayResult();
@@ -67,7 +67,7 @@ final class CategoryRepository extends ServiceEntityRepository
         $rows = $this->getEntityManager()->createQuery(
             'SELECT s.name, COUNT(p.id) AS file_count
             FROM ' . Subcategory::class . ' s
-            LEFT JOIN ' . Project::class . ' p WITH p.subcategory = s AND p.category = :id
+            LEFT JOIN ' . File::class . ' p WITH p.subcategory = s AND p.category = :id
             WHERE s.category = :id
             GROUP BY s.name
             ORDER BY s.name',

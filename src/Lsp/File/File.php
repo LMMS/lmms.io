@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Lsp\Project;
+namespace App\Lsp\File;
 
 use App\Lsp\Category;
 use App\Lsp\License;
@@ -13,13 +13,13 @@ use Doctrine\ORM\Mapping as ORM;
 /**
  * The upload itself is stored in the LSP data dir, named by id.
  */
-#[ORM\Entity(repositoryClass: ProjectRepository::class)]
+#[ORM\Entity(repositoryClass: FileRepository::class)]
 #[ORM\Table(name: 'files')]
 #[ORM\Index(columns: ['created_at'])]
 #[ORM\Index(columns: ['category_id', 'created_at'])]
 #[ORM\Index(columns: ['category_id', 'subcategory_id', 'created_at'])]
 #[ORM\Index(columns: ['hash'])]
-class Project
+class File
 {
     #[ORM\Id]
     #[ORM\GeneratedValue]

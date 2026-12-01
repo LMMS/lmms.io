@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Lsp\Project;
+namespace App\Lsp\File;
 
 final class ThumbnailGenerator
 {

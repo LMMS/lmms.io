@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Lsp\WebResources;
 
-use App\Lsp\Project\ProjectRepository;
+use App\Lsp\File\FileRepository;
 
 /**
  * Builds the XML index consumed by the LMMS desktop client's web-resources browser.
@@ -12,7 +12,7 @@ use App\Lsp\Project\ProjectRepository;
  */
 final class WebResourcesFeed
 {
-    public function __construct(private readonly ProjectRepository $files) {}
+    public function __construct(private readonly FileRepository $files) {}
 
     public function buildIndex(): string
     {

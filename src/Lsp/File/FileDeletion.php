@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace App\Lsp\Project;
+namespace App\Lsp\File;
 
 use Doctrine\ORM\EntityManagerInterface;
 
-final class ProjectDeletion
+final class FileDeletion
 {
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
@@ -17,11 +17,11 @@ final class ProjectDeletion
      * Deletes the row, which takes its comments and ratings with it, and then
      * the upload. One place, so a caller can't remove one and leave the other.
      */
-    public function delete(Project $project): void
+    public function delete(File $file): void
     {
-        $id = $project->getId();
+        $id = $file->getId();
 
-        $this->entityManager->remove($project);
+        $this->entityManager->remove($file);
         $this->entityManager->flush();
 
         $path = $this->lspDataDir . '/' . $id;

@@ -8,7 +8,7 @@ use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 final class SubmissionUploadTest extends AbstractLspWebTestCase
 {
-    public function testFullUploadFlowCreatesProjectAndPromotesBlob(): void
+    public function testFullUploadFlowCreatesFileAndPromotesBlob(): void
     {
         $xml = '<?xml version="1.0"?><lmms-project creatorversion="1.2.2" type="song"/>';
         $srcPath = sys_get_temp_dir() . '/lsp-upload-' . bin2hex(random_bytes(4)) . '.mmpz';

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Lsp;
 
-use App\Lsp\Project\ProjectMetadata;
+use App\Lsp\File\ProjectMetadata;
 use PHPUnit\Framework\TestCase;
 
 final class ProjectMetadataTest extends TestCase

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Lsp\Rating;
 
-use App\Lsp\Project\Project;
+use App\Lsp\File\File;
 use App\Security\User;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -24,8 +24,8 @@ class Rating
 
     public function __construct(
         #[ORM\ManyToOne]
-        #[ORM\JoinColumn(name: 'file_id', nullable: false, onDelete: 'CASCADE')]
-        private Project $project,
+        #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
+        private File $file,
 
         User $user,
 

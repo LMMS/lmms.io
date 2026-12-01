@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Lsp\Rating;
 
-use App\Lsp\Project\Project;
+use App\Lsp\File\File;
 use App\Security\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
@@ -19,14 +19,14 @@ final class RatingRepository extends ServiceEntityRepository
         parent::__construct($registry, Rating::class);
     }
 
-    public function set(Project $project, User $user, int $stars): void
+    public function set(File $file, User $user, int $stars): void
     {
-        $rating = $this->findOneBy(['project' => $project, 'user' => $user]);
+        $rating = $this->findOneBy(['file' => $file, 'user' => $user]);
 
         if ($rating !== null) {
             $rating->setStars($stars);
         } else {
-            $this->getEntityManager()->persist(new Rating($project, $user, $stars));
+            $this->getEntityManager()->persist(new Rating($file, $user, $stars));
         }
 
         $this->getEntityManager()->flush();
