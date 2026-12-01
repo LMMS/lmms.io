@@ -7,6 +7,7 @@ namespace App\Tests\Security;
 use App\Security\LegacyLspPasswordHasher;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\PasswordHasher\Exception\InvalidPasswordException;
 
 final class LegacyLspPasswordHasherTest extends TestCase
 {
@@ -39,8 +40,22 @@ final class LegacyLspPasswordHasherTest extends TestCase
         self::assertFalse($hasher->verify(sha1('&quot;'), '"x'));
     }
 
-    public function testAlwaysNeedsRehash(): void
+    public function testRejectsEmptyPassword(): void
     {
-        self::assertTrue((new LegacyLspPasswordHasher())->needsRehash(sha1('x')));
+        self::assertFalse((new LegacyLspPasswordHasher())->verify(sha1(''), ''));
+    }
+
+    public function testRejectsPasswordLongerThan4096Bytes(): void
+    {
+        $password = str_repeat('a', 4097);
+
+        self::assertFalse((new LegacyLspPasswordHasher())->verify(sha1($password), $password));
+    }
+
+    public function testRefusesToHashPasswordLongerThan4096Bytes(): void
+    {
+        $this->expectException(InvalidPasswordException::class);
+
+        (new LegacyLspPasswordHasher())->hash(str_repeat('a', 4097));
     }
 }
