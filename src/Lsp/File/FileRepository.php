@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Lsp\File;
 
 use App\Lsp\Comment\Comment;
+use App\Lsp\Preview\Image\ImagePreview;
 use App\Lsp\Rating\Rating;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\AbstractQuery;
+use Doctrine\ORM\Query\Expr\Join;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -22,6 +24,7 @@ final class FileRepository extends ServiceEntityRepository
     private const ROW_SELECT = 'p.id, l.name AS license, p.size, u.realname, p.filename, u.login,
         c.name AS category, s.name AS subcategory,
         p.downloads, p.createdAt AS insert_date, p.updatedAt AS update_date, p.description,
+        ip.location AS preview_location, ip.width AS preview_width, ip.height AS preview_height,
         (SELECT COUNT(cm.id) FROM ' . Comment::class . ' cm WHERE cm.file = p AND cm.user IS NOT NULL) AS comments,
         (SELECT COUNT(r1.id) FROM ' . Rating::class . ' r1 WHERE r1.file = p) AS rating_count,
         (SELECT COALESCE(AVG(r2.stars), 0) FROM ' . Rating::class . ' r2 WHERE r2.file = p) AS rating';
@@ -29,7 +32,6 @@ final class FileRepository extends ServiceEntityRepository
     public function __construct(
         ManagerRegistry $registry,
         private readonly ProjectMetadata $projectMetadata,
-        private readonly ThumbnailGenerator $thumbnails,
     ) {
         parent::__construct($registry, File::class);
     }
@@ -89,7 +91,6 @@ final class FileRepository extends ServiceEntityRepository
         $row['comment_section'] = $this->getComments($id);
         $row['session_rating'] = $userId !== null ? $this->getUserRating($id, $userId) : 0;
         $row['lmms_version'] = $this->projectMetadata->creatorVersion($id, $row['filename']);
-        $row['thumb'] = $this->thumbnails->generate($id, $row['filename']);
 
         return $row;
     }
@@ -119,6 +120,19 @@ final class FileRepository extends ServiceEntityRepository
             ->setParameter('id', $id)
             ->getQuery()
             ->getOneOrNullResult();
+    }
+
+    /**
+     * @return list<File>
+     */
+    public function findWithoutImagePreview(): array
+    {
+        return $this->createQueryBuilder('p')
+            ->leftJoin(ImagePreview::class, 'ip', Join::WITH, 'ip.file = p')
+            ->where('ip.id IS NULL')
+            ->orderBy('p.id')
+            ->getQuery()
+            ->getResult();
     }
 
     public function findOneByHash(string $hash): ?File
@@ -165,7 +179,8 @@ final class FileRepository extends ServiceEntityRepository
             ->join('p.category', 'c')
             ->join('p.subcategory', 's')
             ->join('p.user', 'u')
-            ->join('p.license', 'l');
+            ->join('p.license', 'l')
+            ->leftJoin(ImagePreview::class, 'ip', Join::WITH, 'ip.file = p');
     }
 
     private function applyFilters(

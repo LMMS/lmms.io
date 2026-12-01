@@ -61,6 +61,10 @@
     <h1 class="lsp-title">{{ title }}</h1>
 {% endmacro %}
 
+{% macro preview(rs, lazy = false) %}
+    <img src="{{ lsp_preview_url(rs.preview_location) }}" width="{{ rs.preview_width }}" height="{{ rs.preview_height }}" alt="{{ rs.filename|lsp_stem }}"{% if lazy %} loading="lazy" decoding="async"{% endif %}>
+{% endmacro %}
+
 {# A listing already filtered to a category, subcategory or person leaves that out of each post #}
 {% macro post_card(rs, show_category = true, show_subcategory = true, show_author = true) %}
     {% import _self as m %}
@@ -79,6 +83,9 @@
             <h2 class="lsp-post-title">
                 <a class="stretched-link" href="{{ path('lsp_show', {id: rs.id}) }}" title="{{ rs.filename }}">{{ rs.filename|lsp_stem }}</a>
             </h2>
+            {% if rs.preview_location %}
+                <div class="lsp-post-media">{{ m.preview(rs, true) }}</div>
+            {% endif %}
             {% if rs.description %}
                 <p class="lsp-post-excerpt">{{ rs.description|length > 300 ? rs.description|slice(0, 300) ~ '…' : rs.description }}</p>
             {% endif %}

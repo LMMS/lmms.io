@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Twig\Extension;
 
+use App\Twig\Runtime\LspExtensionRuntime;
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFilter;
+use Twig\TwigFunction;
 
 final class LspExtension extends AbstractExtension
 {
@@ -25,6 +27,13 @@ final class LspExtension extends AbstractExtension
             new TwigFilter('lsp_stem', $this->stem(...)),
             new TwigFilter('lsp_ext', $this->extension(...)),
             new TwigFilter('lsp_size', $this->size(...)),
+        ];
+    }
+
+    public function getFunctions(): array
+    {
+        return [
+            new TwigFunction('lsp_preview_url', [LspExtensionRuntime::class, 'previewUrl']),
         ];
     }
 

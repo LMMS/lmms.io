@@ -6,6 +6,8 @@ namespace App\Lsp\Account;
 
 use App\Lsp\Comment\Comment;
 use App\Lsp\File\File;
+use App\Lsp\Preview\Preview;
+use App\Lsp\Preview\PreviewFiles;
 use App\Lsp\Rating\Rating;
 use App\Security\User;
 use Doctrine\ORM\EntityManagerInterface;
@@ -18,15 +20,20 @@ final class UserDeletion
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly FilesystemOperator $lspUploadsStorage,
+        private readonly PreviewFiles $previewFiles,
     ) {}
 
     public function delete(User $user): void
     {
-        $fileIds = $this->entityManager->wrapInTransaction(function () use ($user): array {
+        [$fileIds, $previews] = $this->entityManager->wrapInTransaction(function () use ($user): array {
             $fileIds = $this->entityManager
                 ->createQuery('SELECT f.id FROM ' . File::class . ' f WHERE f.user = :user')
                 ->setParameter('user', $user)
                 ->getSingleColumnResult();
+            $previews = $this->entityManager
+                ->createQuery('SELECT p FROM ' . Preview::class . ' p JOIN p.file f WHERE f.user = :user')
+                ->setParameter('user', $user)
+                ->getResult();
 
             foreach (self::CONTENT as $entity) {
                 $this->entityManager
@@ -38,11 +45,15 @@ final class UserDeletion
             $this->entityManager->remove($user);
             $this->entityManager->flush();
 
-            return $fileIds;
+            return [$fileIds, $previews];
         });
 
         foreach ($fileIds as $id) {
             $this->lspUploadsStorage->delete((string) $id);
+        }
+
+        foreach ($previews as $preview) {
+            $this->previewFiles->delete($preview);
         }
     }
 }

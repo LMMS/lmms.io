@@ -896,6 +896,24 @@
   font-weight: 600;
 }
 
+.lsp-post-media {
+  display: flex;
+  justify-content: center;
+  margin-block: 10px 8px;
+  overflow: hidden;
+  border: 1px solid var(--lsp-border);
+  border-radius: 12px;
+  background: var(--lsp-surface-2);
+}
+
+.lsp-post-media img {
+  display: block;
+  max-width: 100%;
+  max-height: 540px;
+  width: auto;
+  height: auto;
+}
+
 .lsp-post-excerpt {
   display: -webkit-box;
   margin: 0;
@@ -1128,6 +1146,9 @@ button.lsp-action-danger:hover {
 .lsp-entry-image img {
   display: block;
   max-width: 100%;
+  max-height: 80vh;
+  width: auto;
+  height: auto;
   margin-bottom: 18px;
   border: 1px solid var(--lsp-border);
   border-radius: 8px;

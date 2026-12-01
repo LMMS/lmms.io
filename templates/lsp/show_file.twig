@@ -41,8 +41,8 @@
                 </div>
             </header>
 
-            {% if rs.thumb %}
-                <a class="lsp-entry-image" href="{{ path('lsp_download', {id: rs.id}) }}"><img src="{{ rs.thumb }}" alt="Preview of {{ rs.filename }}"></a>
+            {% if rs.preview_location %}
+                <a class="lsp-entry-image" href="{{ path('lsp_download', {id: rs.id}) }}">{{ lsp.preview(rs) }}</a>
             {% endif %}
 
             <div id="desc" class="lsp-entry-desc">

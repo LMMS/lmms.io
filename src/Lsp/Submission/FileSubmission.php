@@ -7,8 +7,10 @@ namespace App\Lsp\Submission;
 use App\Lsp\Category\CategoryRepository;
 use App\Lsp\File\File;
 use App\Lsp\File\FileDetails;
+use App\Lsp\Preview\Image\GenerateImagePreview;
 use App\Security\User;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\Messenger\MessageBusInterface;
 
 final class FileSubmission
 {
@@ -17,6 +19,7 @@ final class FileSubmission
         private readonly CategoryRepository $categories,
         private readonly FileTypeCatalog $fileTypes,
         private readonly DraftStorage $drafts,
+        private readonly MessageBusInterface $bus,
     ) {}
 
     /**
@@ -46,6 +49,8 @@ final class FileSubmission
         $this->entityManager->flush();
 
         $this->drafts->promoteTo($draftToken, (string) $file->getId());
+
+        $this->bus->dispatch(new GenerateImagePreview($file->getId()));
 
         return $file->getId();
     }

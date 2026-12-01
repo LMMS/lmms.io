@@ -82,6 +82,45 @@ final class SubmissionUploadTest extends AbstractLspWebTestCase
         $this->deleteTestFile($newId);
     }
 
+    public function testImageUploadGetsAPreviewThatDeletionRemoves(): void
+    {
+        $image = imagecreatetruecolor(2400, 1600);
+        ob_start();
+        imagepng($image);
+        $this->upload('artwork.png', (string) ob_get_clean());
+
+        $crawler = $this->client->followRedirect();
+        $this->client->submit($crawler->selectButton('Publish')->form([
+            'file_details[category]' => $this->pickCategoryPairFor('.png'),
+            'file_details[license]'  => $this->pickLicenseName(),
+        ]));
+        $location = (string) $this->client->getResponse()->headers->get('Location');
+        $fileId = (int) substr($location, strrpos($location, '/') + 1);
+
+        $preview = $this->connection->fetchAssociative(
+            'SELECT location, width, height FROM previews WHERE file_id = :id AND kind = \'image\'',
+            ['id' => $fileId],
+        );
+        self::assertSame(['width' => 1200, 'height' => 800], array_diff_key($preview, ['location' => 0]));
+        self::assertMatchesRegularExpression('/^' . $fileId . '-artwork-[0-9a-f]{8}\.webp$/', $preview['location']);
+        self::assertTrue($this->previewStorage()->fileExists($preview['location']));
+
+        $this->client->request('GET', '/lsp/' . $fileId);
+        self::assertSelectorExists(sprintf('img[src="/media/lsp-previews/%s"][width="1200"][height="800"][alt="artwork"]', $preview['location']));
+
+        $this->client->request('GET', '/lsp');
+        self::assertSelectorExists(sprintf('.lsp-post-media img[src="/media/lsp-previews/%s"][loading="lazy"]', $preview['location']));
+
+        $this->client->request('POST', '/lsp/delete/' . $fileId, ['confirmation' => 'true']);
+
+        self::assertFalse($this->previewStorage()->fileExists($preview['location']));
+        self::assertFalse($this->uploads()->fileExists((string) $fileId));
+        self::assertSame(0, (int) $this->connection->fetchOne(
+            'SELECT COUNT(*) FROM previews WHERE file_id = :id',
+            ['id' => $fileId],
+        ));
+    }
+
     public function testUploadRejectsUnsupportedExtension(): void
     {
         $this->upload('evil.exe', 'malicious');
@@ -111,5 +150,23 @@ final class SubmissionUploadTest extends AbstractLspWebTestCase
     private function uploads(): FilesystemOperator
     {
         return self::getContainer()->get('lsp.uploads.storage');
+    }
+
+    private function previewStorage(): FilesystemOperator
+    {
+        return self::getContainer()->get('lsp.previews.storage');
+    }
+
+    private function pickCategoryPairFor(string $extension): string
+    {
+        return (string) $this->connection->fetchOne(
+            "SELECT CONCAT(c.name, ' - ', s.name)
+             FROM filetypes ft
+             JOIN categories c ON c.id = ft.category_id
+             JOIN subcategories s ON s.category_id = c.id
+             WHERE ft.extension = :ext
+             LIMIT 1",
+            ['ext' => $extension],
+        );
     }
 }

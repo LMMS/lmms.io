@@ -4,3 +4,19 @@ flysystem:
             adapter: 'local'
             options:
                 directory: '%env(resolve:LSP_DATA_DIR)%'
+        lsp.previews.storage:
+            adapter: 'local'
+            options:
+                directory: '%kernel.project_dir%/public/media/lsp-previews'
+            visibility: 'public'
+            directory_visibility: 'public'
+            public_url: '/media/lsp-previews'
+
+when@test:
+    flysystem:
+        storages:
+            lsp.previews.storage:
+                adapter: 'local'
+                options:
+                    directory: '%kernel.project_dir%/var/test/lsp-previews'
+                public_url: '/media/lsp-previews'
