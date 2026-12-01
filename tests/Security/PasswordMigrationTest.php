@@ -47,4 +47,22 @@ final class PasswordMigrationTest extends WebTestCase
         self::assertNotSame($before, $after, 'password should be rehashed away from SHA1 after login');
         self::assertStringStartsWith('$', $after, 'rehashed password should use a modern crypt hash');
     }
+
+    public function testLegacyHashOfHtmlEncodedPasswordStillLogsIn(): void
+    {
+        $password = '!"#¤%&/()=?@£${[]}\\.,_:;\'';
+        $this->connection->executeStatement(
+            'UPDATE users SET password = :sha1 WHERE login = :l',
+            ['sha1' => sha1(htmlentities($password)), 'l' => 'migrationtest'],
+        );
+
+        $this->client->request('GET', '/lsp/settings', [], [], [
+            'PHP_AUTH_USER' => 'migrationtest',
+            'PHP_AUTH_PW' => $password,
+        ]);
+        self::assertResponseIsSuccessful();
+
+        $after = $this->connection->fetchOne('SELECT password FROM users WHERE login = :l', ['l' => 'migrationtest']);
+        self::assertStringStartsWith('$', $after);
+    }
 }

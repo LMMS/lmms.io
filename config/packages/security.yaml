@@ -6,9 +6,7 @@ security:
                 - sha1_lsp
 
         sha1_lsp:
-            algorithm: sha1
-            encode_as_base64: false
-            iterations: 1
+            id: App\Security\LegacyLspPasswordHasher
 
     providers:
         lsp_users:
