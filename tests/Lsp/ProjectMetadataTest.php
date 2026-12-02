@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Lsp;
 
-use App\Lsp\File\ProjectMetadata;
+use App\Lsp\Upload\ProjectMetadata;
+use App\Lsp\Upload\UploadStorage;
 use League\Flysystem\Filesystem;
 use League\Flysystem\Local\LocalFilesystemAdapter;
 use PHPUnit\Framework\TestCase;
@@ -29,7 +30,7 @@ final class ProjectMetadataTest extends TestCase
 
     private function metadata(): ProjectMetadata
     {
-        return new ProjectMetadata(new Filesystem(new LocalFilesystemAdapter($this->dir)));
+        return new ProjectMetadata(new UploadStorage(new Filesystem(new LocalFilesystemAdapter($this->dir))));
     }
 
     public function testReadsCreatorVersionFromMmp(): void
@@ -39,7 +40,7 @@ final class ProjectMetadataTest extends TestCase
 
         $service = $this->metadata();
 
-        self::assertSame('1.2.2', $service->creatorVersion(42, 'song.mmp'));
+        self::assertSame('1.2.2', $service->creatorVersion(FileFixture::unsaved(42, 'song.mmp')));
     }
 
     public function testReadsCreatorVersionFromMmpz(): void
@@ -49,7 +50,7 @@ final class ProjectMetadataTest extends TestCase
 
         $service = $this->metadata();
 
-        self::assertSame('1.3.0-beta', $service->creatorVersion(43, 'song.mmpz'));
+        self::assertSame('1.3.0-beta', $service->creatorVersion(FileFixture::unsaved(43, 'song.mmpz')));
     }
 
     public function testReturnsNullForNonProjectExtension(): void
@@ -58,14 +59,14 @@ final class ProjectMetadataTest extends TestCase
 
         $service = $this->metadata();
 
-        self::assertNull($service->creatorVersion(44, 'beat.wav'));
+        self::assertNull($service->creatorVersion(FileFixture::unsaved(44, 'beat.wav')));
     }
 
     public function testReturnsNullWhenFileMissing(): void
     {
         $service = $this->metadata();
 
-        self::assertNull($service->creatorVersion(999, 'song.mmp'));
+        self::assertNull($service->creatorVersion(FileFixture::unsaved(999, 'song.mmp')));
     }
 
     public function testReturnsNullOnInvalidXml(): void
@@ -74,7 +75,7 @@ final class ProjectMetadataTest extends TestCase
 
         $service = $this->metadata();
 
-        self::assertNull($service->creatorVersion(45, 'song.mmp'));
+        self::assertNull($service->creatorVersion(FileFixture::unsaved(45, 'song.mmp')));
     }
 
     public function testReturnsNullWhenAttributeMissing(): void
@@ -84,6 +85,6 @@ final class ProjectMetadataTest extends TestCase
 
         $service = $this->metadata();
 
-        self::assertNull($service->creatorVersion(46, 'song.mmp'));
+        self::assertNull($service->creatorVersion(FileFixture::unsaved(46, 'song.mmp')));
     }
 }

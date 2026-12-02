@@ -7,31 +7,31 @@ namespace App\Lsp\Account;
 use App\Lsp\Comment\Comment;
 use App\Lsp\File\File;
 use App\Lsp\Preview\Preview;
-use App\Lsp\Preview\PreviewFiles;
+use App\Lsp\Preview\PreviewStorage;
 use App\Lsp\Rating\Rating;
+use App\Lsp\Upload\UploadStorage;
 use App\Security\User;
 use Doctrine\ORM\EntityManagerInterface;
-use League\Flysystem\FilesystemOperator;
 
-final class UserDeletion
+final readonly class DeleteUser
 {
     private const CONTENT = [File::class, Comment::class, Rating::class];
 
     public function __construct(
-        private readonly EntityManagerInterface $entityManager,
-        private readonly FilesystemOperator $lspUploadsStorage,
-        private readonly PreviewFiles $previewFiles,
+        private EntityManagerInterface $entityManager,
+        private UploadStorage $uploads,
+        private PreviewStorage $previewStorage,
     ) {}
 
-    public function delete(User $user): void
+    public function __invoke(User $user): void
     {
         [$fileIds, $previews] = $this->entityManager->wrapInTransaction(function () use ($user): array {
             $fileIds = $this->entityManager
-                ->createQuery('SELECT f.id FROM ' . File::class . ' f WHERE f.user = :user')
+                ->createQuery('SELECT p.id FROM ' . File::class . ' p WHERE p.user = :user')
                 ->setParameter('user', $user)
                 ->getSingleColumnResult();
             $previews = $this->entityManager
-                ->createQuery('SELECT p FROM ' . Preview::class . ' p JOIN p.file f WHERE f.user = :user')
+                ->createQuery('SELECT pv FROM ' . Preview::class . ' pv JOIN pv.file p WHERE p.user = :user')
                 ->setParameter('user', $user)
                 ->getResult();
 
@@ -49,11 +49,11 @@ final class UserDeletion
         });
 
         foreach ($fileIds as $id) {
-            $this->lspUploadsStorage->delete((string) $id);
+            $this->uploads->delete($id);
         }
 
         foreach ($previews as $preview) {
-            $this->previewFiles->delete($preview);
+            $this->previewStorage->delete($preview->getLocation());
         }
     }
 }

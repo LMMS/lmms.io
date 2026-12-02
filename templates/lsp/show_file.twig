@@ -2,83 +2,78 @@
 
 {% import 'lsp/macros.twig' as lsp %}
 
-{% set rs = rows|first %}
-{% set category = rs.category %}
-{% set subcategory = rs.subcategory %}
+{% set category = file.category %}
+{% set subcategory = file.subcategory %}
 
-{% block title %}LMMS | {{ rs.filename }}{% endblock %}
+{% block title %}LMMS | {{ file.filename }}{% endblock %}
 
 {% block main_content %}
-    {% set username = app.user?.userIdentifier %}
-    {% set can_edit = is_granted('ROLE_ADMIN') or username == rs.login %}
-    {% set can_rate = username and username != rs.login %}
-
     {{ lsp.crumbs([
-        [rs.category, lsp.category_url(rs.category)],
-        [rs.subcategory, lsp.category_url(rs.category, rs.subcategory)],
+        [file.category, lsp.category_url(file.category)],
+        [file.subcategory, lsp.category_url(file.category, file.subcategory)],
     ]) }}
     <article class="lsp-entry">
         <header class="lsp-entry-head">
             <div>
-                <h1 class="lsp-title" title="{{ rs.filename }}">{{ rs.filename|lsp_stem }}</h1>
+                <h1 class="lsp-title" title="{{ file.filename }}">{{ file.filename|lsp_stem }}</h1>
                 <div class="lsp-post-meta">
-                    {# the sidebar box names the uploader where it sits beside the post #}
+                    {# the sidebar box names the uploader where it sits beside the file #}
                     <span class="lsp-entry-author">
-                        {{ lsp.user_link(rs.login, rs.realname) }}
-                        <span class="text-body-secondary">@{{ rs.login }}</span>
+                        {{ lsp.user_link(file.authorLogin, file.authorName) }}
+                        <span class="text-body-secondary">@{{ file.authorLogin }}</span>
                         <span class="lsp-dot" aria-hidden="true">·</span>
                     </span>
-                    {{ lsp.time(rs.insert_date) }}
-                    {% if rs.update_date and rs.update_date != rs.insert_date %}
+                    {{ lsp.time(file.createdAt) }}
+                    {% if file.wasEdited %}
                         <span class="lsp-dot" aria-hidden="true">·</span>
-                        <span class="text-body-secondary">edited {{ lsp.time(rs.update_date) }}</span>
+                        <span class="text-body-secondary">edited {{ lsp.time(file.updatedAt) }}</span>
                     {% endif %}
                 </div>
             </div>
         </header>
 
-        {% if rs.preview_location %}
-            <a class="lsp-entry-image" href="{{ path('lsp_download', {id: rs.id}) }}">{{ lsp.preview(rs) }}</a>
+        {% if file.previewLocation %}
+            <a class="lsp-entry-image" href="{{ path('lsp_download', {id: file.id}) }}">{{ lsp.preview(file) }}</a>
         {% endif %}
 
         <div id="desc" class="lsp-entry-desc">
-            {% if rs.description %}
-                {{ rs.description|nl2br }}
+            {% if file.description %}
+                {{ file.description|nl2br }}
             {% else %}
                 <p class="text-body-secondary fst-italic">No description provided.</p>
             {% endif %}
         </div>
 
         <div class="lsp-entry-actions">
-            <a class="btn btn-lsp" href="{{ path('lsp_download', {id: rs.id}) }}">{{ ux_icon('lucide:download') }}&nbsp; Download <span class="lsp-btn-note">{{ rs.size|lsp_size }}</span></a>
+            <a class="btn btn-lsp" href="{{ path('lsp_download', {id: file.id}) }}">{{ ux_icon('lucide:download') }}&nbsp; Download <span class="lsp-btn-note">{{ file.size|lsp_size }}</span></a>
             {% set captions = ['Rate this', 'Poor', 'Fair', 'Good', 'Great', 'Excellent'] %}
-            <div class="lsp-action lsp-rate{{ can_rate ? '' : ' disabled' }}" {% if not can_rate %}title="{{ username ? 'You cannot rate your own upload' : 'Log in to rate' }}"{% endif %}>
+            <div class="lsp-action lsp-rate{{ can_rate ? '' : ' disabled' }}" {% if not can_rate %}title="{{ app.user ? 'You cannot rate your own upload' : 'Log in to rate' }}"{% endif %}>
                 <form class="lsp-stars" method="post">
                 <input type="hidden" name="_token" value="{{ csrf_token('rate-file') }}">
                 {# Reversed so that hovering a star can highlight its preceding siblings via ~ #}
                 {% for i in 5..1 %}
-                    {% set star %}<span class="lsp-star{{ i <= rs.session_rating ? ' filled' : '' }}">{{ ux_icon('lucide:star', {class: 'icon star-full'}) }}{{ ux_icon('lucide:star', {class: 'icon star-empty'}) }}</span>{% endset %}
+                    {% set star %}<span class="lsp-star{{ i <= my_rating ? ' filled' : '' }}">{{ ux_icon('lucide:star', {class: 'icon star-full'}) }}{{ ux_icon('lucide:star', {class: 'icon star-empty'}) }}</span>{% endset %}
                     {% if can_rate %}
-                        <button type="submit" formaction="{{ path('lsp_rate', {id: rs.id, stars: i}) }}" title="{{ captions[i] }}">{{ star }}</button>
+                        <button type="submit" formaction="{{ path('lsp_rate', {id: file.id, stars: i}) }}" title="{{ captions[i] }}">{{ star }}</button>
                     {% else %}
                         <span>{{ star }}</span>
                     {% endif %}
                 {% endfor %}
                 </form>
-                <span class="lsp-rate-caption">{{ rs.session_rating ? 'You rated: ' ~ captions[rs.session_rating] : (can_rate ? 'Rate this' : '') }}</span>
+                <span class="lsp-rate-caption">{{ my_rating ? 'You rated: ' ~ captions[my_rating] : (can_rate ? 'Rate this' : '') }}</span>
             </div>
-            <a class="lsp-action" href="#comments">{{ ux_icon('lucide:message-circle') }} {{ rs.comment_section|length }}</a>
+            <a class="lsp-action" href="#comments">{{ ux_icon('lucide:message-circle') }} {{ comments|length }}</a>
             {% if can_edit %}
                 <span class="lsp-entry-owner">
-                    <a class="lsp-action" href="{{ path('lsp_edit', {id: rs.id}) }}">{{ ux_icon('lucide:pencil') }} Edit</a>
-                    <a class="lsp-action lsp-action-danger" href="{{ path('lsp_delete', {id: rs.id}) }}">{{ ux_icon('lucide:trash-2') }} Delete</a>
+                    <a class="lsp-action" href="{{ path('lsp_edit', {id: file.id}) }}">{{ ux_icon('lucide:pencil') }} Edit</a>
+                    <a class="lsp-action lsp-action-danger" href="{{ path('lsp_delete', {id: file.id}) }}">{{ ux_icon('lucide:trash-2') }} Delete</a>
                 </span>
             {% endif %}
         </div>
     </article>
 
     <section class="lsp-discussion" id="comments" aria-labelledby="comments-title">
-        <h2 class="lsp-section-title" id="comments-title">{{ rs.comment_section|length }} {{ rs.comment_section|length == 1 ? 'comment' : 'comments' }}</h2>
+        <h2 class="lsp-section-title" id="comments-title">{{ comments|length }} {{ comments|length == 1 ? 'comment' : 'comments' }}</h2>
 
         {# One field at rest; focusing it opens the full box with its buttons #}
         {% if comment_form %}
@@ -103,16 +98,16 @@
         {% endif %}
 
         <ol class="lsp-comments">
-            {% for comment in rs.comment_section %}
+            {% for comment in comments %}
                 <li class="lsp-comment">
                     <div class="lsp-comment-body">
                         <div class="lsp-post-meta">
-                            {{ lsp.user_link(comment.login, comment.realname) }}
-                            {% if comment.commentuser == comment.fileuser %}
+                            {{ lsp.user_link(comment.user.userIdentifier, comment.user.realname) }}
+                            {% if comment.user.userIdentifier == file.authorLogin %}
                                 <span class="lsp-badge-author" title="Uploaded this file">Author</span>
                             {% endif %}
                             <span class="lsp-dot" aria-hidden="true">·</span>
-                            {{ lsp.time(comment.date) }}
+                            {{ lsp.time(comment.createdAt) }}
                         </div>
                         <div class="lsp-comment-text">{{ comment.text|nl2br }}</div>
                     </div>
@@ -129,10 +124,10 @@
         <section class="lsp-uploader">
             <h2 class="lsp-panel-title">Uploaded by</h2>
             <div>
-                <strong>{{ rs.realname ?: rs.login }}</strong>
-                <a href="{{ lsp.user_url(rs.login) }}">See all uploads by @{{ rs.login }}</a>
-                {% if is_granted('ROLE_ADMIN') and rs.login != app.user?.userIdentifier %}
-                    {{ lsp.delete_user_button(rs.login) }}
+                <strong>{{ file.authorName ?: file.authorLogin }}</strong>
+                <a href="{{ lsp.user_url(file.authorLogin) }}">See all uploads by @{{ file.authorLogin }}</a>
+                {% if can_delete_author %}
+                    {{ lsp.delete_user_button(file.authorLogin) }}
                 {% endif %}
             </div>
         </section>
@@ -140,21 +135,21 @@
             <h2 class="lsp-panel-title">About this file</h2>
             <dl class="lsp-facts">
                 <dt>{{ ux_icon('lucide:file', {class: 'icon icon-fw'}) }} File</dt>
-                <dd class="text-break">{{ rs.filename }}</dd>
+                <dd class="text-break">{{ file.filename }}</dd>
                 <dt>{{ ux_icon('lucide:hard-drive', {class: 'icon icon-fw'}) }} Size</dt>
-                <dd>{{ rs.size|lsp_size }}</dd>
+                <dd>{{ file.size|lsp_size }}</dd>
                 <dt>{{ ux_icon('lucide:scale', {class: 'icon icon-fw'}) }} License</dt>
-                <dd>{{ rs.license }}</dd>
-                {% if rs.lmms_version %}
+                <dd>{{ file.license }}</dd>
+                {% if lmms_version %}
                     <dt>{{ ux_icon('lucide:git-branch', {class: 'icon icon-fw'}) }} LMMS</dt>
-                    <dd>{{ rs.lmms_version }}</dd>
+                    <dd>{{ lmms_version }}</dd>
                 {% endif %}
                 <dt>{{ ux_icon('lucide:download', {class: 'icon icon-fw'}) }} Downloads</dt>
-                <dd>{{ rs.downloads }}</dd>
+                <dd>{{ file.downloads }}</dd>
                 <dt>{{ ux_icon('lucide:star', {class: 'icon icon-fw'}) }} Rating</dt>
-                <dd>{{ rs.rating_count ? rs.rating|number_format(1) ~ ' / 5 (' ~ rs.rating_count ~ (rs.rating_count == 1 ? ' vote)' : ' votes)') : 'Not rated yet' }}</dd>
+                <dd>{{ file.ratingCount ? file.rating|number_format(1) ~ ' / 5 (' ~ file.ratingCount ~ (file.ratingCount == 1 ? ' vote)' : ' votes)') : 'Not rated yet' }}</dd>
                 <dt>{{ ux_icon('lucide:calendar', {class: 'icon icon-fw'}) }} Uploaded</dt>
-                <dd>{{ rs.insert_date|date('M j, Y') }}</dd>
+                <dd>{{ file.createdAt|date('M j, Y') }}</dd>
             </dl>
         </section>
     </div>

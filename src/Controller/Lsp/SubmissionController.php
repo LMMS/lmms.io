@@ -5,17 +5,17 @@ declare(strict_types=1);
 namespace App\Controller\Lsp;
 
 use App\Lsp\File\File;
-use App\Lsp\File\FileDeletion;
+use App\Lsp\File\DeleteFile;
 use App\Lsp\File\FileDetails;
 use App\Lsp\File\FileDetailsType;
 use App\Lsp\File\FileVoter;
 use App\Lsp\License\LicenseRepository;
 use App\Lsp\Rating\RatingRepository;
-use App\Lsp\Submission\Drafts;
-use App\Lsp\Submission\FileSubmission;
-use App\Lsp\Submission\InvalidDraftSubmissionException;
-use App\Lsp\Submission\UnsupportedFileTypeException;
-use App\Lsp\Submission\UploadType;
+use App\Lsp\Draft\Draft;
+use App\Lsp\Draft\DraftStore;
+use App\Lsp\Draft\PublishDraft;
+use App\Lsp\Draft\UnsupportedFileTypeException;
+use App\Lsp\Draft\UploadType;
 use App\Lsp\Upload\Filename;
 use App\Security\User;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -33,9 +33,7 @@ final class SubmissionController extends AbstractController
 {
     public function __construct(
         private readonly RatingRepository $ratings,
-        private readonly FileSubmission $submissions,
-        private readonly FileDeletion $fileDeletion,
-        private readonly Drafts $drafts,
+        private readonly DraftStore $drafts,
         private readonly LicenseRepository $licenses,
         private readonly EntityManagerInterface $entityManager,
     ) {}
@@ -59,15 +57,15 @@ final class SubmissionController extends AbstractController
     public function deleteFile(
         #[MapEntity(expr: 'repository.findFile(id)')] File $file,
         Request $request,
+        DeleteFile $deleteFile,
     ): Response {
         if (!$request->isMethod('POST')) {
             return $this->render('lsp/delete_file.twig', [
-                'file_name' => $file->getFilename(),
-                'file_id'   => $file->getId(),
+                'file' => $file,
             ]);
         }
 
-        $this->fileDeletion->delete($file);
+        $deleteFile($file);
         $this->addFlash('success', sprintf('Deleted %s.', $file->getFilename()));
 
         return $this->redirectToRoute('lsp_index');
@@ -93,12 +91,8 @@ final class SubmissionController extends AbstractController
         }
 
         return $this->render('lsp/edit_file.twig', [
-            'form'        => $form,
-            'category'    => $file->getCategory()?->getName(),
-            'subcategory' => $file->getSubcategory()?->getName(),
-            'file_id'     => $file->getId(),
-            'filename' => $file->getFilename(),
-            'size'     => null,
+            'form' => $form,
+            'file' => $file,
         ]);
     }
 
@@ -115,7 +109,7 @@ final class SubmissionController extends AbstractController
             try {
                 $draft = $this->drafts->open($upload);
 
-                return $this->redirectToRoute('lsp_add_details', ['draft' => $draft]);
+                return $this->redirectToRoute('lsp_add_details', ['draft' => $draft->token]);
             } catch (UnsupportedFileTypeException $e) {
                 $form->get('file')->addError(new FormError($e->getMessage()));
             }
@@ -127,32 +121,24 @@ final class SubmissionController extends AbstractController
     }
 
     #[IsGranted('ROLE_USER')]
-    public function describeFile(string $draft, Request $request, #[CurrentUser] User $user): Response
+    public function describeFile(Draft $draft, Request $request, #[CurrentUser] User $user, PublishDraft $publishDraft): Response
     {
-        try {
-            $filename = $this->drafts->resume($draft);
-        } catch (InvalidDraftSubmissionException $e) {
-            throw $this->createNotFoundException($e->getMessage(), $e);
-        }
-
         $details = new FileDetails();
         $details->license = $this->licenses->findDefault();
         $form = $this->createForm(FileDetailsType::class, $details, [
-            'extension' => Filename::extension($filename),
+            'extension' => Filename::extension($draft->filename),
         ]);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            $fileId = $this->submissions->accept($draft, $filename, $details, $user);
+            $file = $publishDraft($draft, $details, $user);
 
-            return $this->redirectToRoute('lsp_show', ['id' => $fileId]);
+            return $this->redirectToRoute('lsp_show', ['id' => $file->getId()]);
         }
 
         return $this->render('lsp/edit_file.twig', [
-            'form'     => $form,
-            'file_id'  => null,
-            'filename' => $filename,
-            'size'     => $this->drafts->size($draft),
+            'form'  => $form,
+            'draft' => $draft,
         ]);
     }
 }

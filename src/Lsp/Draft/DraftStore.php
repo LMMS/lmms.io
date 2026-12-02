@@ -2,25 +2,29 @@
 
 declare(strict_types=1);
 
-namespace App\Lsp\Submission;
+namespace App\Lsp\Draft;
 
 use App\Lsp\Category\AllowedExtensionRepository;
+use App\Lsp\File\File;
 use App\Lsp\Upload\Filename;
-use League\Flysystem\FilesystemOperator;
+use App\Lsp\Upload\UploadStorage;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\RequestStack;
 
-final readonly class Drafts
+final readonly class DraftStore
 {
     private const SESSION_KEY = 'lsp_drafts';
 
     public function __construct(
         private AllowedExtensionRepository $allowedExtensions,
-        private FilesystemOperator $lspUploadsStorage,
+        private UploadStorage $uploads,
         private RequestStack $requestStack,
     ) {}
 
-    public function open(UploadedFile $upload): string
+    /**
+     * @throws UnsupportedFileTypeException
+     */
+    public function open(UploadedFile $upload): Draft
     {
         $extension = Filename::extension($upload->getClientOriginalName());
 
@@ -31,7 +35,7 @@ final readonly class Drafts
         $token = bin2hex(random_bytes(16));
         $stream = fopen($upload->getPathname(), 'r');
         try {
-            $this->lspUploadsStorage->writeStream($this->path($token), $stream);
+            $this->uploads->writeDraft($token, $stream);
         } finally {
             fclose($stream);
         }
@@ -42,47 +46,32 @@ final readonly class Drafts
             $token => $upload->getClientOriginalName(),
         ]);
 
-        return $token;
+        return new Draft($token, $upload->getClientOriginalName(), $this->uploads->draftSize($token));
     }
 
-    /**
-     * @return string the draft's original filename
-     *
-     * @throws InvalidDraftSubmissionException when this session didn't open the draft or it's gone
-     */
-    public function resume(string $token): string
+    public function get(string $token): ?Draft
     {
         $filename = $this->requestStack->getSession()->get(self::SESSION_KEY, [])[$token] ?? null;
 
-        if ($filename === null || !$this->lspUploadsStorage->fileExists($this->path($token))) {
-            throw new InvalidDraftSubmissionException();
+        if ($filename === null || !$this->uploads->hasDraft($token)) {
+            return null;
         }
 
-        return $filename;
+        return new Draft($token, $filename, $this->uploads->draftSize($token));
     }
 
-    public function hash(string $token): string
+    public function checksum(Draft $draft): string
     {
-        return $this->lspUploadsStorage->checksum($this->path($token), ['checksum_algo' => 'sha1']);
+        return $this->uploads->draftChecksum($draft->token);
     }
 
-    public function size(string $token): int
+    public function publish(Draft $draft, File $file): void
     {
-        return $this->lspUploadsStorage->fileSize($this->path($token));
-    }
-
-    public function promoteTo(string $token, string $location): void
-    {
-        $this->lspUploadsStorage->move($this->path($token), $location);
+        $this->uploads->publishDraft($draft->token, $file);
 
         $session = $this->requestStack->getSession();
         $drafts = $session->get(self::SESSION_KEY, []);
-        unset($drafts[$token]);
+        unset($drafts[$draft->token]);
         $session->set(self::SESSION_KEY, $drafts);
-    }
-
-    private function path(string $token): string
-    {
-        return 'drafts/' . $token;
     }
 }

@@ -24,4 +24,19 @@ final class CommentRepository extends ServiceEntityRepository
         $this->getEntityManager()->persist(new Comment($file, $user, $text));
         $this->getEntityManager()->flush();
     }
+
+    /**
+     * @return list<Comment>
+     */
+    public function findForFile(File $file): array
+    {
+        return $this->createQueryBuilder('cm')
+            ->addSelect('u')
+            ->join('cm.user', 'u')
+            ->where('cm.file = :file')
+            ->setParameter('file', $file)
+            ->orderBy('cm.createdAt')
+            ->getQuery()
+            ->getResult();
+    }
 }

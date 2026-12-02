@@ -20,19 +20,16 @@ final class FileRepository extends ServiceEntityRepository
 {
     public const PAGE_SIZE = 25;
 
-    // Templates read these keys, so they keep the legacy column names
-    private const ROW_SELECT = 'p.id, l.name AS license, p.size, u.realname, p.filename, u.login,
-        c.name AS category, s.name AS subcategory,
-        p.downloads, p.createdAt AS insert_date, p.updatedAt AS update_date, p.description,
-        ip.location AS preview_location, ip.width AS preview_width, ip.height AS preview_height,
-        (SELECT COUNT(cm.id) FROM ' . Comment::class . ' cm WHERE cm.file = p AND cm.user IS NOT NULL) AS comments,
-        (SELECT COUNT(r1.id) FROM ' . Rating::class . ' r1 WHERE r1.file = p) AS rating_count,
-        (SELECT COALESCE(AVG(r2.stars), 0) FROM ' . Rating::class . ' r2 WHERE r2.file = p) AS rating';
+    private const SUMMARY_SELECT = 'p.id, p.filename, p.description, c.name AS category, s.name AS subcategory,
+        l.name AS license, p.size, p.downloads, p.createdAt, p.updatedAt,
+        u.login AS authorLogin, u.realname AS authorName,
+        (SELECT COUNT(cm.id) FROM ' . Comment::class . ' cm WHERE cm.file = p AND cm.user IS NOT NULL) AS commentCount,
+        (SELECT COALESCE(AVG(r2.stars), 0) FROM ' . Rating::class . ' r2 WHERE r2.file = p) AS rating,
+        (SELECT COUNT(r1.id) FROM ' . Rating::class . ' r1 WHERE r1.file = p) AS ratingCount,
+        ip.location AS previewLocation, ip.width AS previewWidth, ip.height AS previewHeight';
 
-    public function __construct(
-        ManagerRegistry $registry,
-        private readonly ProjectMetadata $projectMetadata,
-    ) {
+    public function __construct(ManagerRegistry $registry)
+    {
         parent::__construct($registry, File::class);
     }
 
@@ -45,24 +42,24 @@ final class FileRepository extends ServiceEntityRepository
         string $order = 'DESC',
         int $page = 0,
         bool $commentSearch = false,
-    ): array {
+    ): FilePage {
         $order = strtoupper($order) === 'ASC' ? 'ASC' : 'DESC';
 
         $qb = $this->buildBaseQuery();
         $this->applyFilters($qb, $category, $subcategory, $search, $userName, $commentSearch);
 
-        $count = (int) (clone $qb)
+        $total = (int) (clone $qb)
             ->select('COUNT(p.id)')
             ->getQuery()
             ->getSingleScalarResult();
 
-        $qb->select(self::ROW_SELECT);
+        $qb->select(self::SUMMARY_SELECT);
 
         match ($sort) {
             'downloads' => $qb
                 ->addSelect('p.downloads * p.downloads / (UNIX_TIMESTAMP(CURRENT_TIMESTAMP()) - UNIX_TIMESTAMP(p.createdAt)) AS HIDDEN popularity')
                 ->orderBy('popularity', $order),
-            'rating'    => $qb->orderBy('rating', $order)->addOrderBy('rating_count', $order),
+            'rating'    => $qb->orderBy('rating', $order)->addOrderBy('ratingCount', $order),
             default     => $qb->orderBy('p.createdAt', $order),
         };
 
@@ -72,27 +69,19 @@ final class FileRepository extends ServiceEntityRepository
             ->getQuery()
             ->getArrayResult();
 
-        return [$count, $rows];
+        return new FilePage(array_map($this->summary(...), $rows), $total, $page, self::PAGE_SIZE);
     }
 
-    public function findById(int $id, ?int $userId = null): ?array
+    public function findSummary(int $id): ?FileSummary
     {
         $row = $this->buildBaseQuery()
-            ->select(self::ROW_SELECT)
+            ->select(self::SUMMARY_SELECT)
             ->where('p.id = :id')
             ->setParameter('id', $id)
             ->getQuery()
             ->getOneOrNullResult(AbstractQuery::HYDRATE_ARRAY);
 
-        if ($row === null) {
-            return null;
-        }
-
-        $row['comment_section'] = $this->getComments($id);
-        $row['session_rating'] = $userId !== null ? $this->getUserRating($id, $userId) : 0;
-        $row['lmms_version'] = $this->projectMetadata->creatorVersion($id, $row['filename']);
-
-        return $row;
+        return $row !== null ? $this->summary($row) : null;
     }
 
     public function listForWebResources(): array
@@ -150,27 +139,14 @@ final class FileRepository extends ServiceEntityRepository
             ->execute();
     }
 
-    private function getComments(int $fileId): array
+    private function summary(array $row): FileSummary
     {
-        return $this->getEntityManager()->createQuery(
-            'SELECT u.realname, u.login, IDENTITY(cm.user) AS commentuser,
-                IDENTITY(p.user) AS fileuser, cm.createdAt AS date, cm.text
-            FROM ' . Comment::class . ' cm
-            JOIN cm.user u
-            JOIN cm.file p
-            WHERE cm.file = :fileId
-            ORDER BY cm.createdAt',
-        )
-            ->setParameter('fileId', $fileId)
-            ->getArrayResult();
-    }
-
-    private function getUserRating(int $fileId, int $userId): int
-    {
-        $rating = $this->getEntityManager()->getRepository(Rating::class)
-            ->findOneBy(['file' => $fileId, 'user' => $userId]);
-
-        return $rating?->getStars() ?? 0;
+        return new FileSummary(...[
+            ...$row,
+            'commentCount' => (int) $row['commentCount'],
+            'rating'       => (float) $row['rating'],
+            'ratingCount'  => (int) $row['ratingCount'],
+        ]);
     }
 
     private function buildBaseQuery(): QueryBuilder

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Lsp\Submission;
+namespace App\Lsp\Draft;
 
 final class UnsupportedFileTypeException extends \RuntimeException
 {

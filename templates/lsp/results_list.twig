@@ -14,12 +14,12 @@
     {% import _self as r %}
 
     {% set noun = search ? ['result', 'results'] : ['upload', 'uploads'] %}
-    {% set tally = count|number_format ~ ' ' ~ (count == 1 ? noun[0] : noun[1]) %}
+    {% set tally = page.total|number_format ~ ' ' ~ (page.total == 1 ? noun[0] : noun[1]) %}
     {% if search %}
         {% set title = 'Results for "' ~ search ~ '"' %}
         {% set crumbs = category ? [[category, lsp.category_url(category)]] : [] %}
     {% elseif browse_user %}
-        {% set title = (rows|first).realname ?? browse_user %}
+        {% set title = (page.files|first).authorName ?? browse_user %}
         {% set tally = '@' ~ browse_user ~ ' · ' ~ tally %}
         {% set crumbs = [] %}
     {% else %}
@@ -68,8 +68,8 @@
     {% endif %}
 
     <div class="lsp-feed">
-        {% for rs in rows %}
-            {{ lsp.post_card(rs, category == '', subcategory == '', browse_user == '') }}
+        {% for file in page.files %}
+            {{ lsp.post_card(file, category == '', subcategory == '', browse_user == '') }}
         {% else %}
             <div class="lsp-empty">
                 {{ ux_icon('lucide:search', {class: 'icon lsp-empty-icon'}) }}
@@ -80,9 +80,9 @@
         {% endfor %}
     </div>
 
-    {% set pages = (count / page_size)|round(0, 'ceil') %}
+    {% set pages = page.pageCount %}
     {% if pages > 1 %}
-        {% set current = page + 1 %}
+        {% set current = page.page + 1 %}
         <nav class="lsp-pages" aria-label="Pages">
             {% if current > 1 %}
                 <a class="lsp-page" href="{{ r.list_url({page: current - 2 ?: null}) }}" rel="prev">{{ ux_icon('lucide:arrow-left') }}<span class="visually-hidden">Previous</span></a>

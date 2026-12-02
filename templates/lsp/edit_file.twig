@@ -2,11 +2,16 @@
 
 {% import 'lsp/macros.twig' as lsp %}
 
+{% set file = file ?? null %}
+{% set filename = file ? file.filename : draft.filename %}
+{% set category = file?.category?.name ?? '' %}
+{% set subcategory = file?.subcategory?.name ?? '' %}
+
 {% block main_content %}
-    {% if file_id is null %}
-        {{ lsp.heading('Describe your upload', [['Upload', path('lsp_add')]]) }}
+    {% if file %}
+        {{ lsp.heading('Edit ' ~ filename|lsp_stem, [[filename, path('lsp_show', {id: file.id})]]) }}
     {% else %}
-        {{ lsp.heading('Edit ' ~ filename|lsp_stem, [[filename, path('lsp_show', {id: file_id})]]) }}
+        {{ lsp.heading('Describe your upload', [['Upload', path('lsp_add')]]) }}
     {% endif %}
     {{ form_start(form, {attr: {class: 'lsp-panel lsp-form'}}) }}
         {{ form_errors(form) }}
@@ -14,7 +19,7 @@
             <span class="lsp-ext">{{ filename|lsp_ext }}</span>
             <div>
                 <strong class="text-break">{{ filename }}</strong>
-                {% if size %}<span class="text-body-secondary d-block">{{ size|lsp_size }}</span>{% endif %}
+                <span class="text-body-secondary d-block">{{ (file ? file.size : draft.size)|lsp_size }}</span>
             </div>
         </div>
         <div class="row gy-3">
@@ -35,12 +40,12 @@
             </div>
         </div>
         <div class="lsp-form-actions">
-            {% if file_id is null %}
+            {% if file %}
+                <a href="{{ path('lsp_show', {id: file.id}) }}" class="btn btn-outline-secondary">Cancel</a>
+                <button class="btn btn-lsp" type="submit">Save changes</button>
+            {% else %}
                 <a href="/lsp" class="btn btn-outline-secondary">Cancel</a>
                 <button class="btn btn-lsp" type="submit">{{ ux_icon('lucide:upload') }}&nbsp; Publish</button>
-            {% else %}
-                <a href="{{ path('lsp_show', {id: file_id}) }}" class="btn btn-outline-secondary">Cancel</a>
-                <button class="btn btn-lsp" type="submit">Save changes</button>
             {% endif %}
         </div>
     {{ form_end(form) }}

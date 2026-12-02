@@ -31,4 +31,9 @@ final class RatingRepository extends ServiceEntityRepository
 
         $this->getEntityManager()->flush();
     }
+
+    public function starsBy(File $file, User $user): int
+    {
+        return $this->findOneBy(['file' => $file, 'user' => $user])?->getStars() ?? 0;
+    }
 }

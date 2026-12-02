@@ -2,25 +2,26 @@
 
 declare(strict_types=1);
 
-namespace App\Lsp\File;
+namespace App\Lsp\Upload;
 
-use App\Lsp\Upload\Filename;
+use App\Lsp\File\File;
 use League\Flysystem\FilesystemException;
-use League\Flysystem\FilesystemOperator;
 
-final class ProjectMetadata
+final readonly class ProjectMetadata
 {
-    public function __construct(private readonly FilesystemOperator $lspUploadsStorage) {}
+    public function __construct(
+        private UploadStorage $uploads,
+    ) {}
 
-    public function creatorVersion(int $fileId, string $filename): ?string
+    public function creatorVersion(File $file): ?string
     {
-        $ext = Filename::extension($filename);
+        $ext = $file->getExtension();
         if (!in_array($ext, ['mmp', 'mmpz'], true)) {
             return null;
         }
 
         try {
-            $data = $this->lspUploadsStorage->read((string) $fileId);
+            $data = $this->uploads->read($file);
         } catch (FilesystemException) {
             return null;
         }

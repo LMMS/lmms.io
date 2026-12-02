@@ -9,7 +9,7 @@ use App\Lsp\Preview\Image\GenerateImagePreview;
 use App\Lsp\Preview\Image\ImagePreview;
 use App\Lsp\Preview\Image\ImagePreviewGenerator;
 use App\Lsp\Preview\Image\ImagePreviewRepository;
-use App\Lsp\Preview\PreviewFiles;
+use App\Lsp\Preview\PreviewStorage;
 use Doctrine\ORM\EntityManagerInterface;
 use League\Flysystem\FilesystemOperator;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -153,7 +153,7 @@ final class ImagePreviewGeneratorTest extends AbstractLspWebTestCase
         $this->previews->generate($file);
         $this->previews->generate($other);
 
-        self::getContainer()->get(PreviewFiles::class)->delete($this->preview($file));
+        self::getContainer()->get(PreviewStorage::class)->delete($this->preview($file)->getLocation());
 
         self::assertFalse($this->previewStorage()->fileExists($this->preview($file)->getLocation()));
         self::assertTrue($this->previewStorage()->fileExists($this->preview($other)->getLocation()));

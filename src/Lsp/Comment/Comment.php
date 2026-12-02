@@ -37,4 +37,19 @@ class Comment
         $this->user = $user;
         $this->createdAt = new \DateTimeImmutable();
     }
+
+    public function getUser(): ?User
+    {
+        return $this->user;
+    }
+
+    public function getText(): string
+    {
+        return $this->text;
+    }
+
+    public function getCreatedAt(): \DateTimeImmutable
+    {
+        return $this->createdAt;
+    }
 }

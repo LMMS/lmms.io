@@ -78,6 +78,11 @@ class File
         return $this->id;
     }
 
+    public function getUser(): ?User
+    {
+        return $this->user;
+    }
+
     public function getFilename(): string
     {
         return $this->filename;

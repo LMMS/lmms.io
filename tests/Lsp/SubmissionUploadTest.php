@@ -78,6 +78,11 @@ final class SubmissionUploadTest extends AbstractLspWebTestCase
         self::assertResponseHeaderSame('Content-Length', (string) strlen($contents));
         self::assertSame($contents, $this->client->getInternalResponse()->getContent());
 
+        $this->client->request('GET', '/lsp/web_resources.php', ['download' => 'resource', 'id' => sha1($contents)]);
+        self::assertResponseIsSuccessful();
+        self::assertSame($contents, $this->client->getInternalResponse()->getContent());
+        self::assertSame(1, (int) $this->connection->fetchOne('SELECT downloads FROM files WHERE id = :id', ['id' => $newId]));
+
         $this->uploads()->delete((string) $newId);
         $this->deleteTestFile($newId);
     }

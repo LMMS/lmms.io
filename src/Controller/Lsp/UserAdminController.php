@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Lsp;
 
-use App\Lsp\Account\UserDeletion;
+use App\Lsp\Account\DeleteUser;
 use App\Security\User;
 use App\Security\UserVoter;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
@@ -16,16 +16,13 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 final class UserAdminController extends AbstractController
 {
-    public function __construct(
-        private readonly UserDeletion $userDeletion,
-    ) {}
-
     #[IsGranted('ROLE_ADMIN')]
     #[IsCsrfTokenValid('delete-user')]
     #[IsGranted(UserVoter::DELETE, 'user')]
     public function deleteUser(
         #[MapEntity(mapping: ['login' => 'login'])] User $user,
         Request $request,
+        DeleteUser $deleteUser,
     ): Response {
         if ($request->request->getString('confirmation') !== $user->getUserIdentifier()) {
             $this->addFlash('danger', 'The login you typed does not match. Nothing was deleted.');
@@ -33,7 +30,7 @@ final class UserAdminController extends AbstractController
             return $this->redirectToRoute('lsp_index', ['action' => 'browse', 'user' => $user->getUserIdentifier()]);
         }
 
-        $this->userDeletion->delete($user);
+        $deleteUser($user);
         $this->addFlash('success', sprintf('Deleted @%s.', $user->getUserIdentifier()));
 
         return $this->redirectToRoute('lsp_index');

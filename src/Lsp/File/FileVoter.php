@@ -14,8 +14,8 @@ use Symfony\Component\Security\Core\Authorization\Voter\Voter;
  */
 final class FileVoter extends Voter
 {
-    public const EDIT = 'LSP_FILE_EDIT';
-    public const RATE = 'LSP_FILE_RATE';
+    public const EDIT = 'LSP_POST_EDIT';
+    public const RATE = 'LSP_POST_RATE';
 
     protected function supports(string $attribute, mixed $subject): bool
     {

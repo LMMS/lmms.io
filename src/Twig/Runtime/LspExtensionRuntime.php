@@ -6,7 +6,7 @@ namespace App\Twig\Runtime;
 
 use App\Lsp\Category\CategoryCount;
 use App\Lsp\Category\CategoryRepository;
-use League\Flysystem\FilesystemOperator;
+use App\Lsp\Preview\PreviewStorage;
 use Twig\Extension\RuntimeExtensionInterface;
 
 final class LspExtensionRuntime implements RuntimeExtensionInterface
@@ -15,13 +15,13 @@ final class LspExtensionRuntime implements RuntimeExtensionInterface
     private ?array $categories = null;
 
     public function __construct(
-        private readonly FilesystemOperator $lspPreviewsStorage,
+        private readonly PreviewStorage $previewStorage,
         private readonly CategoryRepository $categoryRepository,
     ) {}
 
     public function previewUrl(string $location): string
     {
-        return $this->lspPreviewsStorage->publicUrl($location);
+        return $this->previewStorage->url($location);
     }
 
     /**

@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Lsp\Preview\Image;
 
 use App\Lsp\File\File;
+use App\Lsp\Preview\PreviewStorage;
+use App\Lsp\Upload\Filename;
+use App\Lsp\Upload\UploadStorage;
 use Doctrine\ORM\EntityManagerInterface;
 use League\Flysystem\FilesystemException;
-use League\Flysystem\FilesystemOperator;
 use Symfony\Component\String\Slugger\SluggerInterface;
 
 final class ImagePreviewGenerator
@@ -18,8 +20,8 @@ final class ImagePreviewGenerator
         private readonly EntityManagerInterface $entityManager,
         private readonly ImagePreviewRepository $imagePreviews,
         private readonly WebpImageConverter $converter,
-        private readonly FilesystemOperator $lspUploadsStorage,
-        private readonly FilesystemOperator $lspPreviewsStorage,
+        private readonly UploadStorage $uploads,
+        private readonly PreviewStorage $previewStorage,
         private readonly SluggerInterface $slugger,
     ) {}
 
@@ -39,13 +41,13 @@ final class ImagePreviewGenerator
         }
 
         try {
-            $image = $this->converter->convert($this->lspUploadsStorage->read((string) $file->getId()));
+            $image = $this->converter->convert($this->uploads->read($file));
             if ($image === null) {
                 return false;
             }
 
             $location = $this->location($file, $image->contents);
-            $this->lspPreviewsStorage->write($location, $image->contents);
+            $this->previewStorage->write($location, $image->contents);
         } catch (FilesystemException) {
             return false;
         }
@@ -60,7 +62,7 @@ final class ImagePreviewGenerator
         $this->entityManager->flush();
 
         if ($previous !== null && $previous !== $location) {
-            $this->lspPreviewsStorage->delete($previous);
+            $this->previewStorage->delete($previous);
         }
 
         return true;
@@ -68,7 +70,7 @@ final class ImagePreviewGenerator
 
     private function location(File $file, string $contents): string
     {
-        $slug = $this->slugger->slug(pathinfo($file->getFilename(), PATHINFO_FILENAME))
+        $slug = $this->slugger->slug(Filename::stem($file->getFilename()))
             ->lower()
             ->truncate(self::MAX_SLUG_LENGTH)
             ->trim('-')

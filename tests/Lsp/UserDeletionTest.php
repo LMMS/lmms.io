@@ -48,7 +48,7 @@ final class UserDeletionTest extends AbstractLspWebTestCase
         self::assertSame(1, $this->countUsers('lsptest'));
     }
 
-    public function testDeletesUserAndEverythingTheyPosted(): void
+    public function testDeletesUserAndEverythingTheyUploaded(): void
     {
         $ownFile = $this->createTestFile();
         $othersFile = $this->createTestFile('otheruser');
