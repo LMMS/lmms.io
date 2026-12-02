@@ -1,0 +1,29 @@
+{% extends 'lsp/base.twig' %}
+
+{% import 'lsp/macros.twig' as lsp %}
+
+{% block main_content %}
+    {{ lsp.heading('Settings', []) }}
+    {{ form_start(form, {attr: {class: 'lsp-panel lsp-form'}}) }}
+        {{ form_errors(form) }}
+        <div class="lsp-form-file">
+            <div>
+                <strong>@{{ app.user.userIdentifier }}</strong>
+                <span class="text-body-secondary d-block">Usernames cannot be changed</span>
+            </div>
+        </div>
+        {{ form_row(form.realname) }}
+        <fieldset>
+            <legend class="lsp-legend">Change password</legend>
+            <div class="row gy-3">
+                <div class="col-sm-6">{{ form_row(form.password.first, {row_attr: {class: 'mb-0'}}) }}</div>
+                <div class="col-sm-6">{{ form_row(form.password.second, {row_attr: {class: 'mb-0'}}) }}</div>
+            </div>
+            <p class="form-text">Leave empty to keep your current password.</p>
+        </fieldset>
+        <div class="lsp-form-actions">
+            <a href="{{ path('lsp_index') }}" class="btn btn-outline-secondary">Cancel</a>
+            <button class="btn btn-lsp" type="submit">Save</button>
+        </div>
+    {{ form_end(form) }}
+{% endblock %}

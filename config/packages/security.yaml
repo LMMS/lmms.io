@@ -23,11 +23,12 @@ security:
             form_login:
                 login_path: lsp_login
                 check_path: lsp_login
-                default_target_path: /lsp/
+                default_target_path: lsp_index
                 enable_csrf: true
             logout:
-                path: lsp_logout
-                target: /lsp/
+                path: /lsp/logout
+                target: lsp_index
+                enable_csrf: true
             entry_point: form_login
             login_throttling:
                 max_attempts: 5

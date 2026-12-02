@@ -31,7 +31,6 @@ final class RegistrationType extends AbstractType
             ])
             ->add('password', RepeatedType::class, [
                 'type'            => PasswordType::class,
-                'empty_data'      => '',
                 'invalid_message' => 'Password mismatch.',
                 'error_mapping'   => ['.' => 'second'],
                 'options'         => ['attr' => ['maxlength' => 20, 'autocomplete' => 'new-password']],

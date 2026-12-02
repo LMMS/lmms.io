@@ -18,7 +18,7 @@
 {% endmacro %}
 
 {% macro delete_user_button(login) %}
-    <form class="lsp-inline-form" action="{{ path('lsp_delete_user', {login: login}) }}" method="post"
+    <form class="lsp-inline-form" action="{{ path('lsp_user_delete', {login: login}) }}" method="post"
           data-confirm-message="Delete @{{ login }} and all their uploads, comments and ratings? This also deletes everyone else's comments and ratings on their uploads, and cannot be undone."
           data-confirm-text="{{ login }}"
           data-confirm-prompt="Type the login {{ login }} to confirm."
@@ -31,9 +31,9 @@
     </form>
 {% endmacro %}
 
-{% macro user_url(login) %}{{ path('lsp_index', {action: 'browse', user: login}) }}{% endmacro %}
+{% macro user_url(login) %}{{ path('lsp_user', {login: login}) }}{% endmacro %}
 
-{% macro category_url(category, subcategory = null) %}{{ path('lsp_index', {action: 'browse', category: category, subcategory: subcategory}) }}{% endmacro %}
+{% macro category_url(category, subcategory = '') %}{{ path('lsp_category', {category: category, subcategory: subcategory}) }}{% endmacro %}
 
 {% macro user_link(login, realname = '') %}
     {% import _self as m %}
@@ -52,7 +52,7 @@
 {% macro crumbs(crumbs = []) %}
     <nav aria-label="breadcrumb">
         <ol class="lsp-crumbs">
-            <li><a href="/lsp">Sharing Platform</a></li>
+            <li><a href="{{ path('lsp_index') }}">Sharing Platform</a></li>
             {% for crumb in crumbs %}
                 <li>{% if crumb[1] %}<a href="{{ crumb[1] }}">{{ crumb[0] }}</a>{% else %}{{ crumb[0] }}{% endif %}</li>
             {% endfor %}
@@ -86,7 +86,7 @@
                 {{ m.time(file.createdAt) }}
             </div>
             <h2 class="lsp-post-title">
-                <a class="stretched-link" href="{{ path('lsp_show', {id: file.id}) }}" title="{{ file.filename }}">{{ file.filename|lsp_stem }}</a>
+                <a class="stretched-link" href="{{ path('lsp_file', {id: file.id}) }}" title="{{ file.filename }}">{{ file.filename|lsp_stem }}</a>
             </h2>
             {% if file.previewLocation %}
                 <div class="lsp-post-media">{{ m.preview(file, true) }}</div>
@@ -96,8 +96,8 @@
             {% endif %}
             <div class="lsp-post-stats">
                 {{ m.rating(file.rating, file.ratingCount) }}
-                <a class="lsp-action" href="{{ path('lsp_show', {id: file.id}) }}#comments" title="Comments">{{ ux_icon('lucide:message-circle') }} {{ file.commentCount }}<span class="d-none d-sm-inline">&nbsp;{{ file.commentCount == 1 ? 'comment' : 'comments' }}</span></a>
-                <a class="lsp-action" href="{{ path('lsp_download', {id: file.id}) }}" title="Download">{{ ux_icon('lucide:download') }} {{ file.downloads }}</a>
+                <a class="lsp-action" href="{{ path('lsp_file', {id: file.id}) }}#comments" title="Comments">{{ ux_icon('lucide:message-circle') }} {{ file.commentCount }}<span class="d-none d-sm-inline">&nbsp;{{ file.commentCount == 1 ? 'comment' : 'comments' }}</span></a>
+                <a class="lsp-action" href="{{ path('lsp_file_download', {id: file.id}) }}" title="Download">{{ ux_icon('lucide:download') }} {{ file.downloads }}</a>
                 <span class="lsp-stat-file" title="File type and size"><span class="lsp-ext">{{ file.filename|lsp_ext }}</span> {{ file.size|lsp_size }}</span>
             </div>
         </div>

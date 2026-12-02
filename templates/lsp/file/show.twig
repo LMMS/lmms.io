@@ -33,7 +33,7 @@
         </header>
 
         {% if file.previewLocation %}
-            <a class="lsp-entry-image" href="{{ path('lsp_download', {id: file.id}) }}">{{ lsp.preview(file) }}</a>
+            <a class="lsp-entry-image" href="{{ path('lsp_file_download', {id: file.id}) }}">{{ lsp.preview(file) }}</a>
         {% endif %}
 
         <div id="desc" class="lsp-entry-desc">
@@ -45,16 +45,17 @@
         </div>
 
         <div class="lsp-entry-actions">
-            <a class="btn btn-lsp" href="{{ path('lsp_download', {id: file.id}) }}">{{ ux_icon('lucide:download') }}&nbsp; Download <span class="lsp-btn-note">{{ file.size|lsp_size }}</span></a>
+            <a class="btn btn-lsp" href="{{ path('lsp_file_download', {id: file.id}) }}">{{ ux_icon('lucide:download') }}&nbsp; Download <span class="lsp-btn-note">{{ file.size|lsp_size }}</span></a>
             {% set captions = ['Rate this', 'Poor', 'Fair', 'Good', 'Great', 'Excellent'] %}
             <div class="lsp-action lsp-rate{{ can_rate ? '' : ' disabled' }}" {% if not can_rate %}title="{{ app.user ? 'You cannot rate your own upload' : 'Log in to rate' }}"{% endif %}>
-                <form class="lsp-stars" method="post">
+                <form class="lsp-stars" action="{{ path('lsp_file_rate', {id: file.id}) }}" method="post">
+                <input type="hidden" name="_method" value="PUT">
                 <input type="hidden" name="_token" value="{{ csrf_token('rate-file') }}">
                 {# Reversed so that hovering a star can highlight its preceding siblings via ~ #}
                 {% for i in 5..1 %}
                     {% set star %}<span class="lsp-star{{ i <= my_rating ? ' filled' : '' }}">{{ ux_icon('lucide:star', {class: 'icon star-full'}) }}{{ ux_icon('lucide:star', {class: 'icon star-empty'}) }}</span>{% endset %}
                     {% if can_rate %}
-                        <button type="submit" formaction="{{ path('lsp_rate', {id: file.id, stars: i}) }}" title="{{ captions[i] }}">{{ star }}</button>
+                        <button type="submit" name="stars" value="{{ i }}" title="{{ captions[i] }}">{{ star }}</button>
                     {% else %}
                         <span>{{ star }}</span>
                     {% endif %}
@@ -65,8 +66,8 @@
             <a class="lsp-action" href="#comments">{{ ux_icon('lucide:message-circle') }} {{ comments|length }}</a>
             {% if can_edit %}
                 <span class="lsp-entry-owner">
-                    <a class="lsp-action" href="{{ path('lsp_edit', {id: file.id}) }}">{{ ux_icon('lucide:pencil') }} Edit</a>
-                    <a class="lsp-action lsp-action-danger" href="{{ path('lsp_delete', {id: file.id}) }}">{{ ux_icon('lucide:trash-2') }} Delete</a>
+                    <a class="lsp-action" href="{{ path('lsp_file_edit', {id: file.id}) }}">{{ ux_icon('lucide:pencil') }} Edit</a>
+                    <a class="lsp-action lsp-action-danger" href="{{ path('lsp_file_delete', {id: file.id}) }}">{{ ux_icon('lucide:trash-2') }} Delete</a>
                 </span>
             {% endif %}
         </div>

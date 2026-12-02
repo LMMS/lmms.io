@@ -4,101 +4,51 @@ declare(strict_types=1);
 
 namespace App\Controller\Lsp;
 
-use App\Lsp\Comment\CommentInput;
-use App\Lsp\Comment\CommentRepository;
-use App\Lsp\Comment\CommentType;
-use App\Lsp\File\File;
 use App\Lsp\File\FileRepository;
-use App\Lsp\File\FileVoter;
-use App\Lsp\Rating\RatingRepository;
-use App\Lsp\Upload\ProjectMetadata;
-use App\Lsp\Legacy\LegacyRedirectResolver;
+use App\Lsp\File\FileSearch;
 use App\Security\User;
 use App\Security\UserVoter;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
 
 final class BrowseController extends AbstractController
 {
     public function __construct(
         private readonly FileRepository $files,
-        private readonly LegacyRedirectResolver $legacyRedirects,
-        private readonly CommentRepository $comments,
     ) {}
 
+    #[Route('/lsp', name: 'lsp_index', methods: ['GET'])]
     public function index(Request $request): Response
     {
-        if (($redirect = $this->legacyRedirects->resolve($request)) !== null) {
-            [$route, $params] = $redirect;
-            return $this->redirectToRoute($route, $params, 301);
-        }
-
-        $action        = $request->query->get('action', '');
-        $search        = $request->query->get('search', $request->query->get('q', ''));
-        $category      = $request->query->get('category', '');
-        $subcategory   = $request->query->get('subcategory', '');
-        $user          = $request->query->get('user', '');
-        $sort          = $request->query->get('sort', 'date');
-        $order         = $request->query->get('order', 'DESC');
-        $pageNumber    = max(0, (int) $request->query->get('page', 0));
-        $commentSearch = (bool) $request->query->get('commentsearch', false);
-
-        $page = $this->files->search(
-            category: $category,
-            subcategory: $subcategory,
-            search: $search,
-            userName: $action === 'browse' ? $user : '',
-            sort: $sort,
-            order: $order,
-            page: $pageNumber,
-            commentSearch: $commentSearch,
-        );
-
-        return $this->render('lsp/results_list.twig', [
-            'category'      => $category,
-            'subcategory'   => $subcategory,
-            'page'          => $page,
-            'sort'          => $sort,
-            'search'        => $search,
-            'commentsearch' => $commentSearch,
-            'browse_user'   => $search === '' && $action === 'browse' ? $user : '',
-        ]);
+        return $this->feed($request);
     }
 
-    public function show(
-        #[MapEntity(expr: 'repository.findFile(id)')] File $file,
-        Request $request,
-        RatingRepository $ratings,
-        ProjectMetadata $projectMetadata,
-    ): Response {
-        $user = $this->getUser();
-        $commentForm = null;
+    #[Route('/lsp/categories/{category}/{subcategory}', name: 'lsp_category', requirements: ['subcategory' => '.+'], defaults: ['subcategory' => ''], methods: ['GET'])]
+    public function category(Request $request, string $category, string $subcategory): Response
+    {
+        return $this->feed($request, $category, $subcategory);
+    }
 
-        if ($user instanceof User) {
-            $comment = new CommentInput();
-            $commentForm = $this->createForm(CommentType::class, $comment, [
-                'action' => $this->generateUrl('lsp_show', ['id' => $file->getId(), '_fragment' => 'comments']),
-            ]);
-            $commentForm->handleRequest($request);
+    #[Route('/lsp/users/{login}', name: 'lsp_user', methods: ['GET'])]
+    public function user(Request $request, #[MapEntity(mapping: ['login' => 'login'])] User $user): Response
+    {
+        return $this->feed($request, author: $user);
+    }
 
-            if ($commentForm->isSubmitted() && $commentForm->isValid()) {
-                $this->comments->add($file, $user, $comment->text);
+    private function feed(Request $request, string $category = '', string $subcategory = '', ?User $author = null): Response
+    {
+        $search = FileSearch::fromQuery($request->query);
 
-                return $this->redirectToRoute('lsp_show', ['id' => $file->getId(), '_fragment' => 'comments']);
-            }
-        }
-
-        return $this->render('lsp/show_file.twig', [
-            'file'              => $this->files->findSummary($file->getId()),
-            'comments'          => $this->comments->findForFile($file),
-            'my_rating'         => $user instanceof User ? $ratings->starsBy($file, $user) : 0,
-            'lmms_version'      => $projectMetadata->creatorVersion($file),
-            'can_edit'          => $this->isGranted(FileVoter::EDIT, $file),
-            'can_rate'          => $this->isGranted(FileVoter::RATE, $file),
-            'can_delete_author' => $file->getUser() !== null && $this->isGranted(UserVoter::DELETE, $file->getUser()),
-            'comment_form'      => $commentForm,
+        return $this->render('lsp/browse.twig', [
+            'search'            => $search,
+            'category'          => $category,
+            'subcategory'       => $subcategory,
+            'author'            => $author,
+            'can_delete_author' => $author !== null && $this->isGranted(UserVoter::DELETE, $author),
+            'page'              => $this->files->search($search, $category, $subcategory, $author),
         ]);
     }
 }

@@ -119,7 +119,7 @@
 	{% import _self as macros %}
 	{% for item in items %}
 		{% if not item[3] is defined %}
-			{% set active = item[1] == current_uri ? 'active' : '' %}
+			{% set active = item[1] and (current_uri == item[1] or current_uri starts with item[1] ~ '/') ? 'active' : '' %}
 			{{macros.create_navbar_menu_item(item[0], item[1], item[2]|default(null), false, active)}}
 		{% endif %}
 	{% endfor %}

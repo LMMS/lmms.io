@@ -20,5 +20,5 @@ final class Registration
     public string $realname = '';
 
     #[Assert\NotBlank(message: 'Please choose a password.')]
-    public string $password = '';
+    public ?string $password = null;
 }

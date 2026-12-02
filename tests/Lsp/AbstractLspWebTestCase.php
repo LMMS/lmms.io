@@ -123,12 +123,12 @@ abstract class AbstractLspWebTestCase extends WebTestCase
     protected function rateFile(int $fileId, int $stars): void
     {
         $crawler = $this->client->request('GET', '/lsp/' . $fileId);
-        $this->client->submit($crawler->filter(sprintf('.lsp-stars button[formaction$="/%d"]', $stars))->form());
+        $this->client->submit($crawler->filter(sprintf('.lsp-stars button[value="%d"]', $stars))->form());
     }
 
     protected function deleteFile(int $fileId): void
     {
-        $crawler = $this->client->request('GET', '/lsp/delete/' . $fileId);
+        $crawler = $this->client->request('GET', '/lsp/' . $fileId . '/delete');
         $this->client->submit($crawler->selectButton('Delete forever')->form());
     }
 

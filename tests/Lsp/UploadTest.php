@@ -6,7 +6,7 @@ namespace App\Tests\Lsp;
 
 use League\Flysystem\FilesystemOperator;
 
-final class SubmissionUploadTest extends AbstractLspWebTestCase
+final class UploadTest extends AbstractLspWebTestCase
 {
     private string $uploadDir;
 
@@ -16,7 +16,6 @@ final class SubmissionUploadTest extends AbstractLspWebTestCase
 
         $this->uploadDir = sys_get_temp_dir() . '/lsp-upload-' . bin2hex(random_bytes(4));
         mkdir($this->uploadDir);
-        $this->logIn();
     }
 
     protected function tearDown(): void
@@ -29,6 +28,32 @@ final class SubmissionUploadTest extends AbstractLspWebTestCase
         parent::tearDown();
     }
 
+    public function testUploadRequiresLogin(): void
+    {
+        $this->client->request('GET', '/lsp/new');
+
+        self::assertResponseRedirects('/lsp/login');
+    }
+
+    public function testUploadFormShownWhenLoggedIn(): void
+    {
+        $this->logIn();
+        $this->client->request('GET', '/lsp/new');
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists('form input[name="upload[file]"]');
+    }
+
+    public function testUploadRejectsMissingCopyrightAck(): void
+    {
+        $this->logIn();
+        $crawler = $this->client->request('GET', '/lsp/new');
+        $this->client->submit($crawler->selectButton('Continue')->form());
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertAnySelectorTextContains('.invalid-feedback', 'Copyrighted content is forbidden');
+    }
+
     public function testFullUploadFlowCreatesFileAndPromotesBlob(): void
     {
         $contents = gzencode('<?xml version="1.0"?><lmms-project creatorversion="1.2.2" type="song"/>');
@@ -37,7 +62,7 @@ final class SubmissionUploadTest extends AbstractLspWebTestCase
 
         self::assertResponseRedirects();
         $detailsUrl = (string) $this->client->getResponse()->headers->get('Location');
-        self::assertMatchesRegularExpression('#^/lsp/add/[0-9a-f]{32}$#', $detailsUrl);
+        self::assertMatchesRegularExpression('#^/lsp/drafts/[0-9a-f]{32}$#', $detailsUrl);
         $draft = 'drafts/' . basename($detailsUrl);
         self::assertTrue($this->uploads()->fileExists($draft));
 
@@ -72,7 +97,7 @@ final class SubmissionUploadTest extends AbstractLspWebTestCase
         $this->client->request('GET', $detailsUrl);
         self::assertResponseStatusCodeSame(404);
 
-        $this->client->request('GET', '/lsp/download/' . $newId);
+        $this->client->request('GET', '/lsp/' . $newId . '/download');
         self::assertResponseIsSuccessful();
         self::assertResponseHeaderSame('Content-Disposition', 'attachment; filename=fixture-upload.mmpz');
         self::assertResponseHeaderSame('Content-Length', (string) strlen($contents));
@@ -136,7 +161,8 @@ final class SubmissionUploadTest extends AbstractLspWebTestCase
 
     public function testDetailsRejectDraftFromAnotherSession(): void
     {
-        $this->client->request('GET', '/lsp/add/' . bin2hex(random_bytes(16)));
+        $this->logIn();
+        $this->client->request('GET', '/lsp/drafts/' . bin2hex(random_bytes(16)));
 
         self::assertResponseStatusCodeSame(404);
     }
@@ -146,7 +172,8 @@ final class SubmissionUploadTest extends AbstractLspWebTestCase
         $path = $this->uploadDir . '/' . $filename;
         file_put_contents($path, $contents);
 
-        $form = $this->client->request('GET', '/lsp/add')->selectButton('Continue')->form();
+        $this->logIn();
+        $form = $this->client->request('GET', '/lsp/new')->selectButton('Continue')->form();
         $form['upload[file]']->upload($path);
         $form['upload[nocopyright]']->tick();
         $this->client->submit($form);

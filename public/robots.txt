@@ -14,6 +14,8 @@ Disallow: /forum/memberlist.php
 Disallow: /forum/posting.php
 Disallow: /forum/search.php
 # LSP
+Disallow: /lsp/*/download
+Disallow: /lsp/download/
 Disallow: /lsp/download_file.php
 Disallow: /lsp/?content=delete
 

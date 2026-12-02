@@ -7,6 +7,7 @@ namespace App\Lsp\File;
 use App\Lsp\Comment\Comment;
 use App\Lsp\Preview\Image\ImagePreview;
 use App\Lsp\Rating\Rating;
+use App\Security\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\AbstractQuery;
 use Doctrine\ORM\Query\Expr\Join;
@@ -33,20 +34,10 @@ final class FileRepository extends ServiceEntityRepository
         parent::__construct($registry, File::class);
     }
 
-    public function search(
-        string $category = '',
-        string $subcategory = '',
-        string $search = '',
-        string $userName = '',
-        string $sort = 'date',
-        string $order = 'DESC',
-        int $page = 0,
-        bool $commentSearch = false,
-    ): FilePage {
-        $order = strtoupper($order) === 'ASC' ? 'ASC' : 'DESC';
-
+    public function search(FileSearch $search, string $category = '', string $subcategory = '', ?User $author = null): FilePage
+    {
         $qb = $this->buildBaseQuery();
-        $this->applyFilters($qb, $category, $subcategory, $search, $userName, $commentSearch);
+        $this->applyFilters($qb, $category, $subcategory, $search->text, $author, $search->inComments);
 
         $total = (int) (clone $qb)
             ->select('COUNT(p.id)')
@@ -55,21 +46,21 @@ final class FileRepository extends ServiceEntityRepository
 
         $qb->select(self::SUMMARY_SELECT);
 
-        match ($sort) {
+        match ($search->sort) {
             'downloads' => $qb
                 ->addSelect('p.downloads * p.downloads / (UNIX_TIMESTAMP(CURRENT_TIMESTAMP()) - UNIX_TIMESTAMP(p.createdAt)) AS HIDDEN popularity')
-                ->orderBy('popularity', $order),
-            'rating'    => $qb->orderBy('rating', $order)->addOrderBy('ratingCount', $order),
-            default     => $qb->orderBy('p.createdAt', $order),
+                ->orderBy('popularity', $search->order),
+            'rating'    => $qb->orderBy('rating', $search->order)->addOrderBy('ratingCount', $search->order),
+            default     => $qb->orderBy('p.createdAt', $search->order),
         };
 
         $rows = $qb
-            ->setFirstResult($page * self::PAGE_SIZE)
+            ->setFirstResult($search->page * self::PAGE_SIZE)
             ->setMaxResults(self::PAGE_SIZE)
             ->getQuery()
             ->getArrayResult();
 
-        return new FilePage(array_map($this->summary(...), $rows), $total, $page, self::PAGE_SIZE);
+        return new FilePage(array_map($this->summary(...), $rows), $total, $search->page, self::PAGE_SIZE);
     }
 
     public function findSummary(int $id): ?FileSummary
@@ -164,7 +155,7 @@ final class FileRepository extends ServiceEntityRepository
         string $category,
         string $subcategory,
         string $search,
-        string $userName,
+        ?User $author,
         bool $commentSearch,
     ): void {
         if ($category !== '') {
@@ -177,9 +168,9 @@ final class FileRepository extends ServiceEntityRepository
                ->setParameter('subcategory', html_entity_decode($subcategory));
         }
 
-        if ($userName !== '') {
-            $qb->andWhere('u.login = :login')
-               ->setParameter('login', $userName);
+        if ($author !== null) {
+            $qb->andWhere('p.user = :author')
+               ->setParameter('author', $author);
         }
 
         if ($search !== '') {

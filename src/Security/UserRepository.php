@@ -25,17 +25,6 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
         return $this->findOneBy(['login' => $identifier]);
     }
 
-    public function loginExists(string $login): bool
-    {
-        return $this->loadUserByIdentifier($login) !== null;
-    }
-
-    public function save(User $user): void
-    {
-        $this->getEntityManager()->persist($user);
-        $this->getEntityManager()->flush();
-    }
-
     public function upgradePassword(PasswordAuthenticatedUserInterface $user, string $newHashedPassword): void
     {
         if (!$user instanceof User) {
@@ -43,6 +32,6 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
         }
 
         $user->setPassword($newHashedPassword);
-        $this->save($user);
+        $this->getEntityManager()->flush();
     }
 }

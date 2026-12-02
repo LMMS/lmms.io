@@ -1,0 +1,30 @@
+{{ form_start(form, {attr: {class: 'lsp-panel lsp-form'}}) }}
+    {{ form_errors(form) }}
+    <div class="lsp-form-file">
+        <span class="lsp-ext">{{ filename|lsp_ext }}</span>
+        <div>
+            <strong class="text-break">{{ filename }}</strong>
+            <span class="text-body-secondary d-block">{{ size|lsp_size }}</span>
+        </div>
+    </div>
+    <div class="row gy-3">
+        <div class="col-sm-6">
+            {{ form_label(form.subcategory) }}
+            {{ form_widget(form.subcategory) }}
+            {{ form_errors(form.subcategory) }}
+        </div>
+        <div class="col-sm-6">
+            {{ form_label(form.license) }}
+            {{ form_widget(form.license) }}
+            {{ form_errors(form.license) }}
+        </div>
+        <div class="col-12">
+            {{ form_label(form.description) }}
+            {{ form_widget(form.description) }}
+            {{ form_errors(form.description) }}
+        </div>
+    </div>
+    <div class="lsp-form-actions">
+        {% block actions %}{% endblock %}
+    </div>
+{{ form_end(form) }}

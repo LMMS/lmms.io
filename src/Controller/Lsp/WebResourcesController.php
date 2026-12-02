@@ -10,6 +10,7 @@ use App\Lsp\WebResources\WebResourcesFeed;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
 
 final class WebResourcesController extends AbstractController
 {
@@ -19,6 +20,7 @@ final class WebResourcesController extends AbstractController
         private readonly DownloadResponder $downloads,
     ) {}
 
+    #[Route('/lsp/web_resources.php', name: 'lsp_web_resources', methods: ['GET'])]
     public function webResources(Request $request): Response
     {
         $mode = $request->query->get('download', '');

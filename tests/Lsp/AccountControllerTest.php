@@ -29,6 +29,17 @@ final class AccountControllerTest extends AbstractLspWebTestCase
         self::assertSelectorTextContains('.invalid-feedback', 'Password mismatch');
     }
 
+    public function testRegisterRequiresPassword(): void
+    {
+        $this->submitRegistration([
+            'registration[password][first]'  => '',
+            'registration[password][second]' => '',
+        ]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.invalid-feedback', 'Please choose a password');
+    }
+
     public function testRegisterDuplicateLogin(): void
     {
         $this->submitRegistration(['registration[login]' => 'lsptest']);
@@ -103,30 +114,55 @@ final class AccountControllerTest extends AbstractLspWebTestCase
         ]);
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorExists('form input[name="realname"]');
+        self::assertSelectorExists('form input[name="account_settings[realname]"][value="LSP Test"]');
     }
 
     public function testSettingsPasswordMismatch(): void
     {
-        $this->client->request('POST', '/lsp/settings', [
-            'settings'  => 'apply',
-            'realname'  => 'LSP Test',
-            'password'  => 'abc',
-            'password2' => 'xyz',
-        ], [], [
-            'PHP_AUTH_USER' => 'lsptest',
-            'PHP_AUTH_PW'   => 'lsptestpass',
+        $this->submitSettings([
+            'account_settings[password][first]'  => 'abc',
+            'account_settings[password][second]' => 'xyz',
         ]);
 
-        self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.alert-danger', 'Password mismatch');
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.invalid-feedback', 'Password mismatch');
     }
 
-    public function testSettingsLegacyRedirect(): void
+    public function testSettingsRejectsLongDisplayName(): void
     {
-        $this->client->request('GET', '/lsp', ['account' => 'settings']);
+        $this->submitSettings(['account_settings[realname]' => str_repeat('x', 51)]);
 
-        self::assertResponseRedirects('/lsp/settings', 301);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.invalid-feedback', 'cannot be more than 50 characters');
+    }
+
+    public function testSettingsSavesDisplayNameAndPassword(): void
+    {
+        $this->submitSettings([
+            'account_settings[realname]'         => '  Renamed  ',
+            'account_settings[password][first]'  => 'newpassword',
+            'account_settings[password][second]' => 'newpassword',
+        ]);
+
+        self::assertResponseRedirects('/lsp/settings');
+        $this->logIn('lsptest', 'newpassword');
+        $this->client->request('GET', '/lsp/settings');
+        self::assertSelectorTextContains('.alert-success', 'saved');
+
+        $row = $this->connection->fetchAssociative('SELECT realname, password FROM users WHERE login = :login', ['login' => 'lsptest']);
+        self::assertSame('Renamed', $row['realname']);
+        self::assertTrue(password_verify('newpassword', $row['password']));
+    }
+
+    public function testSettingsKeepsPasswordWhenLeftEmpty(): void
+    {
+        $this->submitSettings(['account_settings[realname]' => 'Renamed']);
+        $password = $this->connection->fetchOne('SELECT password FROM users WHERE login = :login', ['login' => 'lsptest']);
+
+        $this->submitSettings(['account_settings[realname]' => 'Renamed again']);
+
+        self::assertResponseRedirects('/lsp/settings');
+        self::assertSame($password, $this->connection->fetchOne('SELECT password FROM users WHERE login = :login', ['login' => 'lsptest']));
     }
 
     public function testLoginPageReturns200(): void
@@ -144,7 +180,7 @@ final class AccountControllerTest extends AbstractLspWebTestCase
             '_password' => 'lsptestpass',
         ]);
 
-        self::assertResponseRedirects('/lsp/');
+        self::assertResponseRedirects('/lsp');
     }
 
     public function testLegacyPasswordStaysLoggedInAfterRehash(): void
@@ -163,6 +199,37 @@ final class AccountControllerTest extends AbstractLspWebTestCase
             'SELECT password FROM users WHERE login = :login',
             ['login' => 'lsptest'],
         ));
+    }
+
+    public function testLogout(): void
+    {
+        $this->client->request('GET', '/lsp/login');
+        $this->client->submitForm('Log in', [
+            '_username' => 'lsptest',
+            '_password' => 'lsptestpass',
+        ]);
+        $this->client->request('GET', '/lsp');
+
+        $this->client->submitForm('Log out');
+
+        self::assertResponseRedirects('/lsp');
+        $this->client->request('GET', '/lsp/settings');
+        self::assertResponseRedirects('/lsp/login');
+    }
+
+    public function testLogoutRequiresCsrfToken(): void
+    {
+        $this->client->request('GET', '/lsp/login');
+        $this->client->submitForm('Log in', [
+            '_username' => 'lsptest',
+            '_password' => 'lsptestpass',
+        ]);
+
+        $this->client->request('POST', '/lsp/logout');
+
+        self::assertResponseStatusCodeSame(403);
+        $this->client->request('GET', '/lsp/settings');
+        self::assertResponseIsSuccessful();
     }
 
     public function testLoginWithInvalidCredentials(): void
@@ -216,6 +283,16 @@ final class AccountControllerTest extends AbstractLspWebTestCase
         ]);
 
         self::assertResponseIsSuccessful();
+    }
+
+    /**
+     * @param array<string, string> $values
+     */
+    private function submitSettings(array $values): void
+    {
+        $this->logIn();
+        $crawler = $this->client->request('GET', '/lsp/settings');
+        $this->client->submit($crawler->selectButton('Save')->form($values));
     }
 
     /**

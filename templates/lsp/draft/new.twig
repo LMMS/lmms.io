@@ -16,7 +16,7 @@
         {{ form_errors(form.file) }}
         {{ form_row(form.nocopyright, {row_attr: {class: 'mt-3'}}) }}
         <div class="lsp-form-actions">
-            <a href="/lsp" class="btn btn-outline-secondary">Cancel</a>
+            <a href="{{ path('lsp_index') }}" class="btn btn-outline-secondary">Cancel</a>
             <button type="submit" class="btn btn-lsp">Continue</button>
         </div>
     {{ form_end(form) }}

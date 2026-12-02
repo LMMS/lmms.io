@@ -367,16 +367,23 @@
   box-shadow: 0 10px 30px rgb(0 0 0 / 0.15);
 }
 
-.lsp-menu-list a {
+.lsp-menu-list a,
+.lsp-menu-list button {
   display: flex;
   align-items: center;
   gap: 10px;
+  width: 100%;
   padding: 8px 10px;
+  border: 0;
   border-radius: 8px;
+  background: none;
+  font: inherit;
+  text-align: left;
   color: var(--fg);
 }
 
-.lsp-menu-list a:hover {
+.lsp-menu-list a:hover,
+.lsp-menu-list button:hover {
   background: var(--lsp-surface-2);
   text-decoration: none;
 }

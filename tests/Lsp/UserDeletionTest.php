@@ -32,7 +32,7 @@ final class UserDeletionTest extends AbstractLspWebTestCase
 
     public function testAdminsCannotBeDeleted(): void
     {
-        $this->submitDeleteFrom('/lsp?action=browse&user=lsptest', 'otheruser');
+        $this->submitDeleteFrom('/lsp/users/lsptest', 'otheruser');
 
         self::assertResponseStatusCodeSame(403);
         self::assertSame(1, $this->countUsers('otheruser'));
@@ -40,9 +40,9 @@ final class UserDeletionTest extends AbstractLspWebTestCase
 
     public function testRejectsMismatchedTypedLogin(): void
     {
-        $this->submitDeleteFrom('/lsp?action=browse&user=lsptest', 'lsptest', 'lsptes');
+        $this->submitDeleteFrom('/lsp/users/lsptest', 'lsptest', 'lsptes');
 
-        self::assertResponseRedirects('/lsp?action=browse&user=lsptest');
+        self::assertResponseRedirects('/lsp/users/lsptest');
         $this->client->followRedirect();
         self::assertSelectorTextContains('.alert-danger', 'does not match');
         self::assertSame(1, $this->countUsers('lsptest'));
@@ -66,7 +66,7 @@ final class UserDeletionTest extends AbstractLspWebTestCase
             );
         }
 
-        $this->submitDeleteFrom('/lsp?action=browse&user=lsptest', 'lsptest');
+        $this->submitDeleteFrom('/lsp/users/lsptest', 'lsptest');
 
         self::assertResponseRedirects('/lsp');
         self::assertSame(0, $this->countUsers('lsptest'));

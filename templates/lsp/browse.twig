@@ -3,24 +3,33 @@
 {% import 'lsp/macros.twig' as lsp %}
 
 {% set active_category = lsp_categories()|filter(c => c.name == category)|first %}
-{% set home_active = search == '' and browse_user == '' and category == '' %}
+{% set home_active = search.text == '' and author is null and category == '' %}
 
 {# The current listing's URL with some query parameters changed; empty values are dropped #}
-{% macro list_url(changes) %}/lsp?{{ app.request.query.all|merge(changes)|filter(v => v is not same as(null) and v != '')|url_encode }}{% endmacro %}
+{% macro list_url(changes) -%}
+    {%- set query = app.request.query.all|merge(changes)|filter(v => v is not same as(null) and v != '')|url_encode -%}
+    {{ app.request.pathInfo }}{{ query ? '?' ~ query }}
+{%- endmacro %}
 
-{% block title %}LMMS | {{ search ? 'Search: ' ~ search : (browse_user ?: (subcategory ?: (category ?: 'Sharing Platform'))) }}{% endblock %}
+{% block title -%}
+    LMMS |
+    {%- if search.text %} Search: {{ search.text }}
+    {%- elseif author %} {{ author.userIdentifier }}
+    {%- else %} {{ subcategory ?: category ?: 'Sharing Platform' }}
+    {%- endif %}
+{%- endblock %}
 
 {% block main_content %}
     {% import _self as r %}
 
-    {% set noun = search ? ['result', 'results'] : ['upload', 'uploads'] %}
+    {% set noun = search.text ? ['result', 'results'] : ['upload', 'uploads'] %}
     {% set tally = page.total|number_format ~ ' ' ~ (page.total == 1 ? noun[0] : noun[1]) %}
-    {% if search %}
-        {% set title = 'Results for "' ~ search ~ '"' %}
+    {% if search.text %}
+        {% set title = 'Results for "' ~ search.text ~ '"' %}
         {% set crumbs = category ? [[category, lsp.category_url(category)]] : [] %}
-    {% elseif browse_user %}
-        {% set title = (page.files|first).authorName ?? browse_user %}
-        {% set tally = '@' ~ browse_user ~ ' · ' ~ tally %}
+    {% elseif author %}
+        {% set title = author.realname ?: author.userIdentifier %}
+        {% set tally = '@' ~ author.userIdentifier ~ ' · ' ~ tally %}
         {% set crumbs = [] %}
     {% else %}
         {% set title = subcategory ?: (category ?: 'All uploads') %}
@@ -33,25 +42,23 @@
         <div class="lsp-feed-title">
             <h1 class="lsp-title">{{ title }}</h1>
             <span class="lsp-feed-tally">{{ tally }}</span>
-            {% if browse_user and is_granted('ROLE_ADMIN') and browse_user != app.user?.userIdentifier %}
-                {{ lsp.delete_user_button(browse_user) }}
+            {% if can_delete_author %}
+                {{ lsp.delete_user_button(author.userIdentifier) }}
             {% endif %}
         </div>
         <nav class="lsp-sort" aria-label="Sort by">
             {% for key, label in {date: 'New', downloads: 'Popular', rating: 'Top rated'} %}
-                <a class="lsp-sort-link{{ sort == key ? ' active' : '' }}" href="{{ r.list_url({sort: key, order: null, page: null}) }}"{% if sort == key %} aria-current="true"{% endif %}>{{ label }}</a>
+                <a class="lsp-sort-link{{ search.sort == key ? ' active' : '' }}" href="{{ r.list_url({sort: key, order: null, page: null}) }}"{% if search.sort == key %} aria-current="true"{% endif %}>{{ label }}</a>
             {% endfor %}
         </nav>
     </div>
 
-    {% if search %}
-        <form class="lsp-filter" action="/lsp" method="get">
-            <input type="hidden" name="search" value="{{ search }}">
-            {% if category %}<input type="hidden" name="category" value="{{ category }}">{% endif %}
-            {% if subcategory %}<input type="hidden" name="subcategory" value="{{ subcategory }}">{% endif %}
-            <input type="hidden" name="sort" value="{{ sort }}">
+    {% if search.text %}
+        <form class="lsp-filter" action="{{ app.request.pathInfo }}" method="get">
+            <input type="hidden" name="search" value="{{ search.text }}">
+            <input type="hidden" name="sort" value="{{ search.sort }}">
             <label class="form-check-label">
-                <input class="form-check-input" type="checkbox" name="commentsearch" value="1" {{ commentsearch ? 'checked' }} data-autosubmit>
+                <input class="form-check-input" type="checkbox" name="commentsearch" value="1" {{ search.inComments ? 'checked' }} data-autosubmit>
                 Also search in comments
             </label>
             <noscript><button class="btn btn-sm btn-outline-secondary" type="submit">Apply</button></noscript>
@@ -69,13 +76,13 @@
 
     <div class="lsp-feed">
         {% for file in page.files %}
-            {{ lsp.post_card(file, category == '', subcategory == '', browse_user == '') }}
+            {{ lsp.post_card(file, category == '', subcategory == '', author is null) }}
         {% else %}
             <div class="lsp-empty">
                 {{ ux_icon('lucide:search', {class: 'icon lsp-empty-icon'}) }}
                 <p><strong>Nothing here yet.</strong></p>
-                <p class="text-body-secondary">{{ search ? 'Try a different search term.' : 'Be the first to share something!' }}</p>
-                <a class="btn btn-lsp" href="{{ path('lsp_add') }}">{{ ux_icon('lucide:upload') }}&nbsp; Upload</a>
+                <p class="text-body-secondary">{{ search.text ? 'Try a different search term.' : 'Be the first to share something!' }}</p>
+                <a class="btn btn-lsp" href="{{ path('lsp_upload') }}">{{ ux_icon('lucide:upload') }}&nbsp; Upload</a>
             </div>
         {% endfor %}
     </div>

@@ -4,26 +4,25 @@
 
 {% set category = category ?? '' %}
 {% set subcategory = subcategory ?? '' %}
-{% set search = search ?? '' %}
+{% set search_text = search.text ?? '' %}
 
 {% block content %}
 <header class="lsp-bar">
     <div class="container lsp-bar-inner">
-        <a class="lsp-brand" href="/lsp">
+        <a class="lsp-brand" href="{{ path('lsp_index') }}">
             {{ ux_icon('lucide:disc-3', {class: 'icon lsp-brand-icon'}) }}
             Sharing Platform
         </a>
-        <form class="lsp-search" action="/lsp" method="get" role="search">
-            {% if category %}<input type="hidden" name="category" value="{{ category }}">{% endif %}
+        <form class="lsp-search" action="{{ category ? lsp.category_url(category) : path('lsp_index') }}" method="get" role="search">
             {{ ux_icon('lucide:search', {class: 'icon lsp-search-icon'}) }}
-            <input type="search" name="search" value="{{ search }}" maxlength="64"
+            <input type="search" name="search" value="{{ search_text }}" maxlength="64"
                    placeholder="Search {{ category ?: 'Sharing Platform' }}"
                    aria-label="Search the Sharing Platform" aria-keyshortcuts="/">
             <kbd class="lsp-search-key" aria-hidden="true">/</kbd>
         </form>
         <div class="lsp-bar-actions">
             {% if app.user %}
-                <a class="btn btn-lsp" href="{{ path('lsp_add') }}">{{ ux_icon('lucide:plus') }}<span class="d-none d-sm-inline">&nbsp;Upload</span></a>
+                <a class="btn btn-lsp" href="{{ path('lsp_upload') }}">{{ ux_icon('lucide:plus') }}<span class="d-none d-sm-inline">&nbsp;Upload</span></a>
                 <details class="lsp-menu">
                     <summary aria-label="Account menu">
                         {{ ux_icon('lucide:user', {class: 'icon text-body-secondary'}) }}
@@ -36,10 +35,12 @@
                             {% if is_granted('ROLE_ADMIN') %}<span class="lsp-menu-role">{{ ux_icon('lucide:shield') }} Admin</span>{% endif %}
                         </div>
                         <a href="{{ lsp.user_url(app.user.userIdentifier) }}">{{ ux_icon('lucide:files', {class: 'icon icon-fw'}) }} My uploads</a>
-                        <a href="{{ path('lsp_add') }}">{{ ux_icon('lucide:upload', {class: 'icon icon-fw'}) }} Upload a file</a>
+                        <a href="{{ path('lsp_upload') }}">{{ ux_icon('lucide:upload', {class: 'icon icon-fw'}) }} Upload a file</a>
                         <a href="{{ path('lsp_settings') }}">{{ ux_icon('lucide:settings', {class: 'icon icon-fw'}) }} Settings</a>
                         <hr>
-                        <a href="{{ path('lsp_logout') }}">{{ ux_icon('lucide:log-out', {class: 'icon icon-fw'}) }} Log out</a>
+                        <form method="post" action="{{ logout_path() }}">
+                            <button type="submit">{{ ux_icon('lucide:log-out', {class: 'icon icon-fw'}) }} Log out</button>
+                        </form>
                     </div>
                 </details>
             {% else %}
@@ -53,7 +54,7 @@
 {% block lsp_layout %}
 <div class="container lsp-layout">
     <nav class="lsp-rail" aria-label="Categories">
-        <a class="lsp-rail-link{{ home_active ?? false ? ' active' : '' }}" href="/lsp">
+        <a class="lsp-rail-link{{ home_active ?? false ? ' active' : '' }}" href="{{ path('lsp_index') }}">
             {{ ux_icon('lucide:house', {class: 'icon icon-fw'}) }}
             <span>All uploads</span>
             <span class="lsp-count">{{ lsp_categories()|reduce((sum, c) => sum + c.count, 0) }}</span>
@@ -91,7 +92,7 @@
                 <section class="lsp-about">
                     <h2 class="lsp-panel-title">LMMS Sharing Platform</h2>
                     <p>Share your projects, samples, presets and themes with the LMMS community.</p>
-                    <a class="btn btn-lsp w-100" href="{{ path('lsp_add') }}">{{ ux_icon('lucide:upload') }}&nbsp; Upload your work</a>
+                    <a class="btn btn-lsp w-100" href="{{ path('lsp_upload') }}">{{ ux_icon('lucide:upload') }}&nbsp; Upload your work</a>
                     {% if not app.user %}
                         <p class="lsp-about-join">New here? <a href="{{ path('lsp_register') }}">Create an account</a> to upload, rate and comment.</p>
                     {% endif %}

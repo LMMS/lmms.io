@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Tests\Lsp;
 
-final class SubmissionRatingTest extends AbstractLspWebTestCase
+final class FileRatingTest extends AbstractLspWebTestCase
 {
     public function testRatingRequiresLogin(): void
     {
         $fileId = $this->createTestFile('otheruser');
 
-        $this->client->request('POST', '/lsp/rate/' . $fileId . '/5');
+        $this->client->request('POST', '/lsp/' . $fileId . '/rating', ['_method' => 'PUT', 'stars' => 5]);
 
         self::assertResponseRedirects('/lsp/login');
 
@@ -68,8 +68,10 @@ final class SubmissionRatingTest extends AbstractLspWebTestCase
         $crawler = $this->client->request('GET', '/lsp/' . $fileId);
         self::assertSelectorNotExists('.lsp-stars button');
 
-        $this->client->request('POST', '/lsp/rate/' . $fileId . '/5', [
-            '_token' => $crawler->filter('.lsp-stars input[name="_token"]')->attr('value'),
+        $this->client->request('POST', '/lsp/' . $fileId . '/rating', [
+            '_method' => 'PUT',
+            '_token'  => $crawler->filter('.lsp-stars input[name="_token"]')->attr('value'),
+            'stars'   => 5,
         ]);
 
         self::assertResponseStatusCodeSame(403);
@@ -83,7 +85,7 @@ final class SubmissionRatingTest extends AbstractLspWebTestCase
         $fileId = $this->createTestFile('otheruser');
 
         $this->logIn();
-        $this->client->request('POST', '/lsp/rate/' . $fileId . '/5');
+        $this->client->request('POST', '/lsp/' . $fileId . '/rating', ['_method' => 'PUT', 'stars' => 5]);
 
         self::assertSame(0, $this->ratingCount($fileId));
 
@@ -95,7 +97,7 @@ final class SubmissionRatingTest extends AbstractLspWebTestCase
         $fileId = $this->createTestFile('otheruser');
 
         $this->logIn();
-        $this->client->request('GET', '/lsp/rate/' . $fileId . '/5');
+        $this->client->request('GET', '/lsp/' . $fileId . '/rating');
 
         self::assertResponseStatusCodeSame(405);
         self::assertSame(0, $this->ratingCount($fileId));
@@ -108,9 +110,14 @@ final class SubmissionRatingTest extends AbstractLspWebTestCase
         $fileId = $this->createTestFile('otheruser');
 
         $this->logIn();
-        $this->client->request('POST', '/lsp/rate/' . $fileId . '/9');
+        $crawler = $this->client->request('GET', '/lsp/' . $fileId);
+        $this->client->request('POST', '/lsp/' . $fileId . '/rating', [
+            '_method' => 'PUT',
+            '_token'  => $crawler->filter('.lsp-stars input[name="_token"]')->attr('value'),
+            'stars'   => 9,
+        ]);
 
-        self::assertResponseStatusCodeSame(404);
+        self::assertResponseStatusCodeSame(400);
         self::assertSame(0, $this->ratingCount($fileId));
 
         $this->deleteTestFile($fileId);

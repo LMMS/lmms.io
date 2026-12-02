@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tests\Lsp;
 
-use PHPUnit\Framework\Attributes\DataProvider;
-
 final class BrowseControllerTest extends AbstractLspWebTestCase
 {
     public function testIndexReturns200(): void
@@ -23,29 +21,43 @@ final class BrowseControllerTest extends AbstractLspWebTestCase
         self::assertSelectorExists('.lsp-bar a[href="/lsp/login"]');
     }
 
+    public function testTrailingSlashRedirectsToIndex(): void
+    {
+        $this->client->request('GET', '/lsp/');
+
+        self::assertResponseRedirects('http://localhost/lsp', 301);
+    }
+
     public function testBrowseByCategory(): void
     {
-        $this->client->request('GET', '/lsp', ['action' => 'browse', 'category' => 'Projects']);
+        $this->client->request('GET', '/lsp/categories/Projects');
 
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('.lsp-title', 'Projects');
+        self::assertSelectorExists('form.lsp-search[action="/lsp/categories/Projects"]');
     }
 
     public function testCategoryRailMarksTheCurrentSubcategory(): void
     {
         $fileId = $this->createTestFile();
-        [$category, $subcategory] = $this->connection->fetchNumeric(
-            'SELECT c.name, s.name FROM files f JOIN categories c ON c.id = f.category_id JOIN subcategories s ON s.id = f.subcategory_id WHERE f.id = :id',
-            ['id' => $fileId],
-        );
+        [$category, $subcategory] = $this->fileCategory($fileId);
 
-        $this->client->request('GET', '/lsp', ['action' => 'browse', 'category' => $category, 'subcategory' => $subcategory]);
+        $this->client->request('GET', '/lsp/categories/' . rawurlencode($category) . '/' . $subcategory);
 
         self::assertSelectorTextContains('.lsp-rail-link.active', $category);
         self::assertSelectorTextContains('.lsp-rail-sub.active[aria-current="page"]', $subcategory);
         self::assertSelectorTextContains('.lsp-chip-link.active', $subcategory);
+        self::assertSelectorExists(sprintf('a[href="/lsp/%d"]', $fileId));
 
         $this->deleteTestFile($fileId);
+    }
+
+    public function testSubcategoryNamesMayContainSlashes(): void
+    {
+        $this->client->request('GET', '/lsp/categories/Projects/Blues/Jazz');
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.lsp-title', 'Blues/Jazz');
     }
 
     public function testSearch(): void
@@ -56,56 +68,39 @@ final class BrowseControllerTest extends AbstractLspWebTestCase
         self::assertSelectorTextContains('.lsp-title', '"test"');
     }
 
+    public function testSearchWithinCategoryKeepsTheCategory(): void
+    {
+        $fileId = $this->createTestFile();
+        [$category] = $this->fileCategory($fileId);
+        $filename = (string) $this->connection->fetchOne('SELECT filename FROM files WHERE id = :id', ['id' => $fileId]);
+
+        $this->client->request('GET', '/lsp/categories/' . rawurlencode($category), ['search' => $filename]);
+
+        self::assertSelectorTextContains('.lsp-feed-tally', '1 result');
+        self::assertSelectorExists(sprintf('form.lsp-filter[action="/lsp/categories/%s"]', rawurlencode($category)));
+
+        $this->deleteTestFile($fileId);
+    }
+
     public function testBrowseByUser(): void
     {
-        $this->client->request('GET', '/lsp', ['action' => 'browse', 'user' => 'nobody']);
+        $fileId = $this->createTestFile();
+
+        $this->client->request('GET', '/lsp/users/lsptest');
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.lsp-title', 'nobody');
+        self::assertSelectorTextContains('.lsp-title', 'LSP Test');
+        self::assertSelectorTextContains('.lsp-feed-tally', '@lsptest');
+        self::assertSelectorExists(sprintf('a[href="/lsp/%d"]', $fileId));
+
+        $this->deleteTestFile($fileId);
     }
 
-    public function testShowFileRedirectsLegacyUrl(): void
+    public function testUnknownUserNotFound(): void
     {
-        $this->client->request('GET', '/lsp', ['action' => 'show', 'file' => '1']);
+        $this->client->request('GET', '/lsp/users/nobody-' . bin2hex(random_bytes(4)));
 
-        self::assertResponseRedirects('/lsp/1', 301);
-    }
-
-    public function testLegacyIndexPhpUrlStillRoutes(): void
-    {
-        $this->client->request('GET', '/lsp/index.php', ['action' => 'show', 'file' => '1170']);
-
-        self::assertResponseRedirects('/lsp/1170', 301);
-    }
-
-    #[DataProvider('legacyRedirectProvider')]
-    public function testLegacyUrlRedirects(array $query, string $expectedTarget, int $expectedStatus = 301): void
-    {
-        $this->client->request('GET', '/lsp', $query);
-
-        self::assertResponseRedirects($expectedTarget, $expectedStatus);
-    }
-
-    public static function legacyRedirectProvider(): array
-    {
-        return [
-            'action=show'      => [['action' => 'show', 'file' => '42'], '/lsp/42'],
-            'action=register'  => [['action' => 'register'], '/lsp/register'],
-            'content=add'      => [['content' => 'add'], '/lsp/add'],
-            'content=update'   => [['content' => 'update', 'file' => '7'], '/lsp/edit/7'],
-            'content=delete'   => [['content' => 'delete', 'file' => '9'], '/lsp/delete/9'],
-            'comment=add'      => [['comment' => 'add', 'file' => '3'], '/lsp/3#comments'],
-            'account=settings' => [['account' => 'settings'], '/lsp/settings'],
-            'rate=5&file=12'   => [['rate' => '5', 'file' => '12'], '/lsp/12'],
-            'rate=1&file=99'   => [['rate' => '1', 'file' => '99'], '/lsp/99'],
-        ];
-    }
-
-    public function testInvalidRateValueDoesNotRedirect(): void
-    {
-        $this->client->request('GET', '/lsp', ['rate' => '6', 'file' => '12']);
-
-        self::assertResponseIsSuccessful();
+        self::assertResponseStatusCodeSame(404);
     }
 
     public function testShowFileNotFound(): void
@@ -126,5 +121,16 @@ final class BrowseControllerTest extends AbstractLspWebTestCase
         self::assertSelectorExists('.lsp-entry .lsp-title');
 
         $this->deleteTestFile($fileId);
+    }
+
+    /**
+     * @return array{string, string} {category, subcategory}
+     */
+    private function fileCategory(int $fileId): array
+    {
+        return $this->connection->fetchNumeric(
+            'SELECT c.name, s.name FROM files f JOIN categories c ON c.id = f.category_id JOIN subcategories s ON s.id = f.subcategory_id WHERE f.id = :id',
+            ['id' => $fileId],
+        );
     }
 }

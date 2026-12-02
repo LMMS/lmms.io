@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Lsp;
 
-final class SubmissionCommentsTest extends AbstractLspWebTestCase
+final class FileCommentsTest extends AbstractLspWebTestCase
 {
     private int $testFileId;
 
@@ -19,13 +19,6 @@ final class SubmissionCommentsTest extends AbstractLspWebTestCase
         $this->connection->executeStatement('DELETE FROM comments WHERE user_id = (SELECT id FROM users WHERE login = :login)', ['login' => 'lsptest']);
         $this->connection->executeStatement('DELETE FROM files WHERE id = :id', ['id' => $this->testFileId]);
         parent::tearDown();
-    }
-
-    public function testOldCommentUrlRedirectsToFile(): void
-    {
-        $this->client->request('GET', '/lsp/comment/' . $this->testFileId);
-
-        self::assertResponseRedirects('/lsp/' . $this->testFileId, 301);
     }
 
     public function testCommentRequiresLogin(): void
@@ -55,7 +48,7 @@ final class SubmissionCommentsTest extends AbstractLspWebTestCase
 
     public function testCommentRequiresCsrfToken(): void
     {
-        $this->client->request('POST', '/lsp/' . $this->testFileId, ['comment' => ['text' => 'Hi']], [], [
+        $this->client->request('POST', '/lsp/' . $this->testFileId . '/comments', ['comment' => ['text' => 'Hi']], [], [
             'PHP_AUTH_USER' => 'lsptest',
             'PHP_AUTH_PW'   => 'lsptestpass',
         ]);
@@ -114,7 +107,7 @@ final class SubmissionCommentsTest extends AbstractLspWebTestCase
         $this->addComment('lsptest', 'Shown');
         $this->addComment(null, 'Orphaned');
 
-        $this->client->request('GET', '/lsp', ['action' => 'browse', 'user' => 'lsptest']);
+        $this->client->request('GET', '/lsp/users/lsptest');
 
         self::assertSelectorTextSame('a[href="/lsp/' . $this->testFileId . '#comments"]', "1\u{a0}comment");
     }

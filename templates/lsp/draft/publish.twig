@@ -1,0 +1,13 @@
+{% extends 'lsp/base.twig' %}
+
+{% import 'lsp/macros.twig' as lsp %}
+
+{% block main_content %}
+    {{ lsp.heading('Describe your upload', [['Upload', path('lsp_upload')]]) }}
+    {% embed 'lsp/file/_details_form.twig' with {filename: draft.filename, size: draft.size} %}
+        {% block actions %}
+            <a href="{{ path('lsp_index') }}" class="btn btn-outline-secondary">Cancel</a>
+            <button class="btn btn-lsp" type="submit">{{ ux_icon('lucide:upload') }}&nbsp; Publish</button>
+        {% endblock %}
+    {% endembed %}
+{% endblock %}

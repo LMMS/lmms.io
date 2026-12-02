@@ -1,0 +1,16 @@
+{% extends 'lsp/base.twig' %}
+
+{% import 'lsp/macros.twig' as lsp %}
+
+{% set category = file.category.name ?? '' %}
+{% set subcategory = file.subcategory.name ?? '' %}
+
+{% block main_content %}
+    {{ lsp.heading('Edit ' ~ file.filename|lsp_stem, [[file.filename, path('lsp_file', {id: file.id})]]) }}
+    {% embed 'lsp/file/_details_form.twig' with {filename: file.filename, size: file.size} %}
+        {% block actions %}
+            <a href="{{ path('lsp_file', {id: file.id}) }}" class="btn btn-outline-secondary">Cancel</a>
+            <button class="btn btn-lsp" type="submit">Save changes</button>
+        {% endblock %}
+    {% endembed %}
+{% endblock %}
