@@ -6,6 +6,8 @@ namespace App\Lsp\File;
 
 use App\Lsp\Comment\Comment;
 use App\Lsp\Preview\Image\ImagePreview;
+use App\Lsp\Project\ProjectAnalysis;
+use App\Lsp\Project\ProjectAnalyzer;
 use App\Lsp\Rating\Rating;
 use App\Security\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
@@ -110,6 +112,20 @@ final class FileRepository extends ServiceEntityRepository
         return $this->createQueryBuilder('p')
             ->leftJoin(ImagePreview::class, 'ip', Join::WITH, 'ip.file = p')
             ->where('ip.id IS NULL')
+            ->orderBy('p.id')
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
+     * @return list<File>
+     */
+    public function findWithStaleProjectAnalysis(): array
+    {
+        return $this->createQueryBuilder('p')
+            ->leftJoin(ProjectAnalysis::class, 'pa', Join::WITH, 'pa.file = p')
+            ->where('pa.id IS NULL OR pa.analyzerVersion < :version')
+            ->setParameter('version', ProjectAnalyzer::VERSION)
             ->orderBy('p.id')
             ->getQuery()
             ->getResult();

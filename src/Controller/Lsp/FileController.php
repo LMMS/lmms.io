@@ -14,8 +14,8 @@ use App\Lsp\File\FileDetailsType;
 use App\Lsp\File\FileRepository;
 use App\Lsp\File\FileVoter;
 use App\Lsp\Rating\RatingRepository;
+use App\Lsp\Project\ProjectAnalysisRepository;
 use App\Lsp\Upload\DownloadResponder;
-use App\Lsp\Upload\ProjectMetadata;
 use App\Security\User;
 use App\Security\UserVoter;
 use Doctrine\ORM\EntityManagerInterface;
@@ -37,7 +37,7 @@ final class FileController extends AbstractController
         private readonly FileRepository $files,
         private readonly CommentRepository $comments,
         private readonly RatingRepository $ratings,
-        private readonly ProjectMetadata $projectMetadata,
+        private readonly ProjectAnalysisRepository $projectAnalyses,
     ) {}
 
     #[Route('', name: 'lsp_file', methods: ['GET'])]
@@ -160,7 +160,7 @@ final class FileController extends AbstractController
             'file'              => $this->files->findSummary($file->getId()),
             'comments'          => $this->comments->findForFile($file),
             'my_rating'         => $user instanceof User ? $this->ratings->starsBy($file, $user) : 0,
-            'lmms_version'      => $this->projectMetadata->creatorVersion($file),
+            'lmms_version'      => $this->projectAnalyses->findForFile($file)?->getLmmsVersion(),
             'can_edit'          => $this->isGranted(FileVoter::EDIT, $file),
             'can_rate'          => $this->isGranted(FileVoter::RATE, $file),
             'can_delete_author' => $author !== null && $this->isGranted(UserVoter::DELETE, $author),

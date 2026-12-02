@@ -7,6 +7,7 @@ namespace App\Lsp\Draft;
 use App\Lsp\File\File;
 use App\Lsp\File\FileDetails;
 use App\Lsp\Preview\Image\GenerateImagePreview;
+use App\Lsp\Project\AnalyzeProject;
 use App\Security\User;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -37,6 +38,7 @@ final readonly class PublishDraft
         $this->drafts->publish($draft, $file);
 
         $this->bus->dispatch(new GenerateImagePreview($file->getId()));
+        $this->bus->dispatch(new AnalyzeProject($file->getId()));
 
         return $file;
     }

@@ -56,7 +56,7 @@ final class UploadTest extends AbstractLspWebTestCase
 
     public function testFullUploadFlowCreatesFileAndPromotesBlob(): void
     {
-        $contents = gzencode('<?xml version="1.0"?><lmms-project creatorversion="1.2.2" type="song"/>');
+        $contents = ProjectAnalyzerTest::qCompress('<?xml version="1.0"?><lmms-project creatorversion="1.2.2" type="song"/>');
 
         $this->upload('fixture-upload.mmpz', $contents);
 
@@ -93,6 +93,13 @@ final class UploadTest extends AbstractLspWebTestCase
 
         self::assertTrue($this->uploads()->fileExists((string) $newId));
         self::assertFalse($this->uploads()->fileExists($draft));
+
+        self::assertSame(
+            ['lmms_version' => '1.2.2', 'renderability' => 'complete', 'render_issues' => '[]'],
+            $this->connection->fetchAssociative('SELECT lmms_version, renderability, render_issues FROM project_analyses WHERE file_id = :id', ['id' => $newId]),
+        );
+        $this->client->request('GET', $location);
+        self::assertSelectorTextContains('.lsp-facts', '1.2.2');
 
         $this->client->request('GET', $detailsUrl);
         self::assertResponseStatusCodeSame(404);

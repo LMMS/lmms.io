@@ -5,3 +5,4 @@ framework:
 
         routing:
             App\Lsp\Preview\Image\GenerateImagePreview: async
+            App\Lsp\Project\AnalyzeProject: async
