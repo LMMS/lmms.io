@@ -25,6 +25,11 @@ security:
                 check_path: lsp_login
                 default_target_path: lsp_index
                 enable_csrf: true
+            remember_me:
+                secret: '%kernel.secret%'
+                lifetime: 2592000
+                signature_properties: ['password']
+                samesite: lax
             logout:
                 path: /lsp/logout
                 target: lsp_index

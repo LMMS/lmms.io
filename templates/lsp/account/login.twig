@@ -18,6 +18,7 @@
         {{ form_start(form) }}
             {{ form_row(form._username) }}
             {{ form_row(form._password) }}
+            {{ form_row(form._remember_me) }}
             <button type="submit" class="btn btn-lsp w-100">Log in</button>
         {{ form_end(form) }}
         <p class="lsp-auth-switch">New to the Sharing Platform? <a href="{{ path('lsp_register') }}">Create an account</a></p>
