@@ -12,12 +12,12 @@ final class UserDeletionTest extends AbstractLspWebTestCase
         $this->connection->executeStatement("UPDATE users SET is_admin = 1 WHERE login = 'otheruser'");
     }
 
-    public function testNonAdminIsForbidden(): void
+    public function testNonAdminCannotDelete(): void
     {
         $this->logIn();
-        $this->client->request('POST', '/lsp/users/otheruser', ['_method' => 'DELETE']);
+        $this->client->request('POST', '/lsp/users/otheruser', ['_method' => 'DELETE', 'confirmation' => 'otheruser']);
 
-        self::assertResponseStatusCodeSame(403);
+        self::assertResponseRedirects('/lsp/login');
         self::assertSame(1, $this->countUsers('otheruser'));
     }
 
@@ -26,7 +26,7 @@ final class UserDeletionTest extends AbstractLspWebTestCase
         $this->logIn('otheruser', 'otheruserpass');
         $this->client->request('POST', '/lsp/users/lsptest', ['_method' => 'DELETE']);
 
-        self::assertResponseStatusCodeSame(400);
+        self::assertResponseRedirects('/lsp/login');
         self::assertSame(1, $this->countUsers('lsptest'));
     }
 
@@ -42,7 +42,9 @@ final class UserDeletionTest extends AbstractLspWebTestCase
     {
         $this->submitDeleteFrom('/lsp?action=browse&user=lsptest', 'lsptest', 'lsptes');
 
-        self::assertResponseStatusCodeSame(400);
+        self::assertResponseRedirects('/lsp?action=browse&user=lsptest');
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('.alert-danger', 'does not match');
         self::assertSame(1, $this->countUsers('lsptest'));
     }
 
@@ -66,7 +68,7 @@ final class UserDeletionTest extends AbstractLspWebTestCase
 
         $this->submitDeleteFrom('/lsp?action=browse&user=lsptest', 'lsptest');
 
-        self::assertResponseIsSuccessful();
+        self::assertResponseRedirects('/lsp');
         self::assertSame(0, $this->countUsers('lsptest'));
         self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM files WHERE id = :id', ['id' => $ownFile]));
         foreach (['comments', 'ratings'] as $table) {

@@ -74,6 +74,7 @@ lsp_register:
 lsp_rate:
     path: /lsp/rate/{id}/{stars}
     controller: App\Controller\Lsp\SubmissionController::rate
+    methods: [POST]
     requirements:
         id: '\d+'
         stars: '[1-5]'

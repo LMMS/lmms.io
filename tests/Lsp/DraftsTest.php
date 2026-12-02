@@ -4,23 +4,33 @@ declare(strict_types=1);
 
 namespace App\Tests\Lsp;
 
-use App\Lsp\Submission\DraftStorage;
-use App\Lsp\Submission\FileTypeCatalog;
+use App\Lsp\Submission\Drafts;
+use App\Lsp\Category\AllowedExtensionRepository;
 use App\Lsp\Submission\InvalidDraftSubmissionException;
 use App\Lsp\Submission\UnsupportedFileTypeException;
 use League\Flysystem\Filesystem;
 use League\Flysystem\Local\LocalFilesystemAdapter;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\HttpFoundation\Session\Session;
+use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 
-final class DraftStorageTest extends KernelTestCase
+final class DraftsTest extends KernelTestCase
 {
     private string $dir;
+
+    private RequestStack $requestStack;
 
     protected function setUp(): void
     {
         $this->dir = sys_get_temp_dir() . '/lsp-draft-' . bin2hex(random_bytes(4));
         mkdir($this->dir);
+
+        $request = new Request();
+        $request->setSession(new Session(new MockArraySessionStorage()));
+        $this->requestStack = new RequestStack([$request]);
     }
 
     protected function tearDown(): void
@@ -34,16 +44,17 @@ final class DraftStorageTest extends KernelTestCase
     }
 
     /**
-     * The catalog reads the seeded `filetypes` table, where .mmpz is allowed
+     * The repository reads the seeded `filetypes` table, where .mmpz is allowed
      * and .exe is not.
      */
-    private function storage(): DraftStorage
+    private function storage(): Drafts
     {
         self::bootKernel();
 
-        return new DraftStorage(
-            self::getContainer()->get(FileTypeCatalog::class),
+        return new Drafts(
+            self::getContainer()->get(AllowedExtensionRepository::class),
             new Filesystem(new LocalFilesystemAdapter($this->dir)),
+            $this->requestStack,
         );
     }
 
@@ -75,33 +86,45 @@ final class DraftStorageTest extends KernelTestCase
         $this->storage()->open($this->uploadedFile('virus.exe', 'nope'));
     }
 
-    public function testAssertResumableAcceptsOpenDraft(): void
+    public function testResumeReturnsOriginalFilename(): void
     {
         $storage = $this->storage();
         $token = $storage->open($this->uploadedFile('song.mmpz', 'x'));
 
-        $storage->assertResumable($token);
-        $this->expectNotToPerformAssertions();
+        self::assertSame('song.mmpz', $storage->resume($token));
     }
 
-    public function testAssertResumableRejectsPathTraversal(): void
+    public function testResumeRejectsPathTraversal(): void
     {
         $this->expectException(InvalidDraftSubmissionException::class);
-        $this->storage()->assertResumable('../../etc/passwd');
+        $this->storage()->resume('../../etc/passwd');
     }
 
-    public function testAssertResumableRejectsPublishedUpload(): void
+    public function testResumeRejectsPublishedUpload(): void
     {
         file_put_contents($this->dir . '/42', 'someone else\'s upload');
 
         $this->expectException(InvalidDraftSubmissionException::class);
-        $this->storage()->assertResumable('42');
+        $this->storage()->resume('42');
     }
 
-    public function testAssertResumableRejectsMissingDraft(): void
+    public function testResumeRejectsDraftFromAnotherSession(): void
     {
+        $token = str_repeat('a', 32);
+        $this->writeDraft($token, 'someone else\'s draft');
+
         $this->expectException(InvalidDraftSubmissionException::class);
-        $this->storage()->assertResumable(str_repeat('a', 32));
+        $this->storage()->resume($token);
+    }
+
+    public function testResumeRejectsMissingDraft(): void
+    {
+        $storage = $this->storage();
+        $token = $storage->open($this->uploadedFile('song.mmpz', 'x'));
+        unlink($this->dir . '/drafts/' . $token);
+
+        $this->expectException(InvalidDraftSubmissionException::class);
+        $storage->resume($token);
     }
 
     public function testHashReturnsSha1OfDraft(): void
@@ -121,5 +144,17 @@ final class DraftStorageTest extends KernelTestCase
 
         self::assertFileDoesNotExist($this->dir . '/drafts/' . $token);
         self::assertSame('payload', file_get_contents($this->dir . '/42'));
+    }
+
+    public function testPromoteToEndsTheDraft(): void
+    {
+        $storage = $this->storage();
+        $token = $storage->open($this->uploadedFile('song.mmpz', 'x'));
+
+        $storage->promoteTo($token, '42');
+        $this->writeDraft($token, 'x');
+
+        $this->expectException(InvalidDraftSubmissionException::class);
+        $storage->resume($token);
     }
 }

@@ -8,9 +8,13 @@ final class SubmissionMutationTest extends AbstractLspWebTestCase
 {
     public function testDeleteFileRequiresLogin(): void
     {
-        $this->client->request('GET', '/lsp/delete/1');
+        $fileId = $this->createTestFile();
+
+        $this->client->request('GET', '/lsp/delete/' . $fileId);
 
         self::assertResponseRedirects('/lsp/login');
+
+        $this->deleteTestFile($fileId);
     }
 
     public function testDeleteFileNotFound(): void
@@ -23,7 +27,7 @@ final class SubmissionMutationTest extends AbstractLspWebTestCase
         self::assertResponseStatusCodeSame(404);
     }
 
-    public function testDeleteFileForbiddenRedirectsToShow(): void
+    public function testDeleteFileForbiddenForOtherUser(): void
     {
         $fileId = $this->createTestFile('otheruser');
 
@@ -32,16 +36,35 @@ final class SubmissionMutationTest extends AbstractLspWebTestCase
             'PHP_AUTH_PW'   => 'lsptestpass',
         ]);
 
-        self::assertResponseRedirects('/lsp/' . $fileId);
+        self::assertResponseStatusCodeSame(403);
+
+        $this->deleteTestFile($fileId);
+    }
+
+    public function testDeleteFileRejectsMissingCsrfToken(): void
+    {
+        $fileId = $this->createTestFile();
+
+        $this->logIn();
+        $this->client->request('POST', '/lsp/delete/' . $fileId);
+
+        self::assertSame(1, (int) $this->connection->fetchOne(
+            'SELECT COUNT(*) FROM files WHERE id = :id',
+            ['id' => $fileId],
+        ));
 
         $this->deleteTestFile($fileId);
     }
 
     public function testEditFileRequiresLogin(): void
     {
-        $this->client->request('GET', '/lsp/edit/1');
+        $fileId = $this->createTestFile();
+
+        $this->client->request('GET', '/lsp/edit/' . $fileId);
 
         self::assertResponseRedirects('/lsp/login');
+
+        $this->deleteTestFile($fileId);
     }
 
     public function testEditFileNotFound(): void
@@ -106,16 +129,12 @@ final class SubmissionMutationTest extends AbstractLspWebTestCase
     public function testEditUpdatesMetadata(): void
     {
         $fileId = $this->createTestFile();
-        [$pair, $categoryId, $subcategoryId] = $this->pickCategoryPair();
-        $licenseName = $this->pickLicenseName();
-        $licenseId = (int) $this->connection->fetchOne(
-            'SELECT id FROM licenses WHERE name = :name',
-            ['name' => $licenseName],
-        );
+        [$subcategoryId, $categoryId] = $this->pickSubcategory();
+        $licenseId = $this->pickLicense();
 
         $this->submitEdit($fileId, [
-            'file_details[category]'    => $pair,
-            'file_details[license]'     => $licenseName,
+            'file_details[subcategory]' => (string) $subcategoryId,
+            'file_details[license]'     => (string) $licenseId,
             'file_details[description]' => 'Updated description',
         ]);
 
@@ -129,6 +148,38 @@ final class SubmissionMutationTest extends AbstractLspWebTestCase
         self::assertSame($subcategoryId, (int) $row['subcategory_id']);
         self::assertSame($licenseId, (int) $row['license_id']);
         self::assertSame('Updated description', $row['description']);
+
+        $this->deleteTestFile($fileId);
+    }
+
+    public function testEditPreselectsCurrentCategoryAndLicense(): void
+    {
+        $fileId = $this->createTestFile();
+        $row = $this->connection->fetchAssociative('SELECT subcategory_id, license_id FROM files WHERE id = :id', ['id' => $fileId]);
+
+        $this->logIn();
+        $this->client->request('GET', '/lsp/edit/' . $fileId);
+
+        self::assertSelectorExists(sprintf('select[name="file_details[subcategory]"] option[value="%d"][selected]', $row['subcategory_id']));
+        self::assertSelectorExists(sprintf('select[name="file_details[license]"] option[value="%d"][selected]', $row['license_id']));
+
+        $this->deleteTestFile($fileId);
+    }
+
+    public function testEditRejectsCategoryForAnotherFileType(): void
+    {
+        $fileId = $this->createTestFile();
+        [$imageSubcategoryId] = $this->pickSubcategory('.png');
+
+        $this->logIn();
+        $form = $this->client->request('GET', '/lsp/edit/' . $fileId)->selectButton('Save changes')->form();
+        $form->disableValidation();
+        $form['file_details[subcategory]'] = (string) $imageSubcategoryId;
+        $this->client->submit($form);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.invalid-feedback', 'Please choose a category from the list');
+        self::assertNotSame($imageSubcategoryId, (int) $this->connection->fetchOne('SELECT subcategory_id FROM files WHERE id = :id', ['id' => $fileId]));
 
         $this->deleteTestFile($fileId);
     }
@@ -153,14 +204,12 @@ final class SubmissionMutationTest extends AbstractLspWebTestCase
     {
         $fileId = $this->createTestFile();
 
-        $this->client->request('POST', '/lsp/delete/' . $fileId, [
-            'confirmation' => 'true',
-        ], [], [
-            'PHP_AUTH_USER' => 'lsptest',
-            'PHP_AUTH_PW'   => 'lsptestpass',
-        ]);
+        $this->logIn();
+        $this->deleteFile($fileId);
 
-        self::assertResponseIsSuccessful();
+        self::assertResponseRedirects('/lsp');
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('.alert-success', 'Deleted lsptest-fixture-');
 
         $count = (int) $this->connection->fetchOne(
             'SELECT COUNT(*) FROM files WHERE id = :id',
@@ -185,12 +234,8 @@ final class SubmissionMutationTest extends AbstractLspWebTestCase
             ['fid' => $fileId, 'uid' => $userId],
         );
 
-        $this->client->request('POST', '/lsp/delete/' . $fileId, [
-            'confirmation' => 'true',
-        ], [], [
-            'PHP_AUTH_USER' => 'lsptest',
-            'PHP_AUTH_PW'   => 'lsptestpass',
-        ]);
+        $this->logIn();
+        $this->deleteFile($fileId);
 
         self::assertSame(0, (int) $this->connection->fetchOne(
             'SELECT COUNT(*) FROM comments WHERE file_id = :id',

@@ -1,0 +1,24 @@
+{% extends 'lsp/base.twig' %}
+
+{% import 'lsp/macros.twig' as lsp %}
+
+{% set titles = {
+    400: 'Bad request',
+    403: 'Access denied',
+    404: 'Not found',
+} %}
+{% set messages = {
+    400: 'Something about that request wasn\'t right. Please go back and try again.',
+    403: 'You don\'t have permission to do that.',
+    404: 'There\'s nothing here. If you followed a link to an upload, its author may have deleted it.',
+} %}
+
+{% block title %}LMMS | {{ titles[code] ?? 'Error' }}{% endblock %}
+
+{% block main_content %}
+    {{ lsp.heading(titles[code] ?? 'Error') }}
+    <div class="alert alert-danger lsp-alert" role="alert">
+        {{ ux_icon('lucide:circle-alert') }}
+        <span>{{ messages[code] ?? messages[400] }}</span>
+    </div>
+{% endblock %}

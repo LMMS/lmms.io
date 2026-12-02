@@ -8,19 +8,21 @@ final class SubmissionRatingTest extends AbstractLspWebTestCase
 {
     public function testRatingRequiresLogin(): void
     {
-        $this->client->request('GET', '/lsp/rate/1/5');
+        $fileId = $this->createTestFile('otheruser');
+
+        $this->client->request('POST', '/lsp/rate/' . $fileId . '/5');
 
         self::assertResponseRedirects('/lsp/login');
+
+        $this->deleteTestFile($fileId);
     }
 
     public function testRatingRedirectsToShowPage(): void
     {
-        $fileId = $this->createTestFile();
+        $fileId = $this->createTestFile('otheruser');
 
-        $this->client->request('GET', '/lsp/rate/' . $fileId . '/5', [], [], [
-            'PHP_AUTH_USER' => 'lsptest',
-            'PHP_AUTH_PW'   => 'lsptestpass',
-        ]);
+        $this->logIn();
+        $this->rateFile($fileId, 5);
 
         self::assertResponseRedirects('/lsp/' . $fileId);
 
@@ -31,17 +33,10 @@ final class SubmissionRatingTest extends AbstractLspWebTestCase
     {
         $fileId = $this->createTestFile('otheruser');
 
-        $this->client->request('GET', '/lsp/rate/' . $fileId . '/4', [], [], [
-            'PHP_AUTH_USER' => 'lsptest',
-            'PHP_AUTH_PW'   => 'lsptestpass',
-        ]);
+        $this->logIn();
+        $this->rateFile($fileId, 4);
 
-        $stars = (int) $this->connection->fetchOne(
-            'SELECT stars FROM ratings WHERE file_id = :fid
-             AND user_id = (SELECT id FROM users WHERE login = :login)',
-            ['fid' => $fileId, 'login' => 'lsptest'],
-        );
-        self::assertSame(4, $stars);
+        self::assertSame(4, $this->storedStars($fileId));
 
         $this->deleteTestFile($fileId);
     }
@@ -50,12 +45,9 @@ final class SubmissionRatingTest extends AbstractLspWebTestCase
     {
         $fileId = $this->createTestFile('otheruser');
 
-        foreach ([2, 5] as $stars) {
-            $this->client->request('GET', '/lsp/rate/' . $fileId . '/' . $stars, [], [], [
-                'PHP_AUTH_USER' => 'lsptest',
-                'PHP_AUTH_PW'   => 'lsptestpass',
-            ]);
-        }
+        $this->logIn();
+        $this->rateFile($fileId, 2);
+        $this->rateFile($fileId, 5);
 
         $rows = $this->connection->fetchAllAssociative(
             'SELECT stars FROM ratings WHERE file_id = :fid
@@ -72,16 +64,41 @@ final class SubmissionRatingTest extends AbstractLspWebTestCase
     {
         $fileId = $this->createTestFile('lsptest');
 
-        $this->client->request('GET', '/lsp/rate/' . $fileId . '/5', [], [], [
-            'PHP_AUTH_USER' => 'lsptest',
-            'PHP_AUTH_PW'   => 'lsptestpass',
+        $this->logIn();
+        $crawler = $this->client->request('GET', '/lsp/' . $fileId);
+        self::assertSelectorNotExists('.lsp-stars button');
+
+        $this->client->request('POST', '/lsp/rate/' . $fileId . '/5', [
+            '_token' => $crawler->filter('.lsp-stars input[name="_token"]')->attr('value'),
         ]);
 
-        $count = (int) $this->connection->fetchOne(
-            'SELECT COUNT(*) FROM ratings WHERE file_id = :fid',
-            ['fid' => $fileId],
-        );
-        self::assertSame(0, $count);
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame(0, $this->ratingCount($fileId));
+
+        $this->deleteTestFile($fileId);
+    }
+
+    public function testRatingRequiresCsrfToken(): void
+    {
+        $fileId = $this->createTestFile('otheruser');
+
+        $this->logIn();
+        $this->client->request('POST', '/lsp/rate/' . $fileId . '/5');
+
+        self::assertSame(0, $this->ratingCount($fileId));
+
+        $this->deleteTestFile($fileId);
+    }
+
+    public function testRatingRejectsGet(): void
+    {
+        $fileId = $this->createTestFile('otheruser');
+
+        $this->logIn();
+        $this->client->request('GET', '/lsp/rate/' . $fileId . '/5');
+
+        self::assertResponseStatusCodeSame(405);
+        self::assertSame(0, $this->ratingCount($fileId));
 
         $this->deleteTestFile($fileId);
     }
@@ -90,16 +107,29 @@ final class SubmissionRatingTest extends AbstractLspWebTestCase
     {
         $fileId = $this->createTestFile('otheruser');
 
-        $this->client->request('GET', '/lsp/rate/' . $fileId . '/9', [], [], [
-            'PHP_AUTH_USER' => 'lsptest',
-            'PHP_AUTH_PW'   => 'lsptestpass',
-        ]);
+        $this->logIn();
+        $this->client->request('POST', '/lsp/rate/' . $fileId . '/9');
 
-        self::assertSame(0, (int) $this->connection->fetchOne(
-            'SELECT COUNT(*) FROM ratings WHERE file_id = :fid',
-            ['fid' => $fileId],
-        ));
+        self::assertResponseStatusCodeSame(404);
+        self::assertSame(0, $this->ratingCount($fileId));
 
         $this->deleteTestFile($fileId);
+    }
+
+    private function storedStars(int $fileId): int
+    {
+        return (int) $this->connection->fetchOne(
+            'SELECT stars FROM ratings WHERE file_id = :fid
+             AND user_id = (SELECT id FROM users WHERE login = :login)',
+            ['fid' => $fileId, 'login' => 'lsptest'],
+        );
+    }
+
+    private function ratingCount(int $fileId): int
+    {
+        return (int) $this->connection->fetchOne(
+            'SELECT COUNT(*) FROM ratings WHERE file_id = :fid',
+            ['fid' => $fileId],
+        );
     }
 }

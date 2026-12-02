@@ -4,138 +4,99 @@ declare(strict_types=1);
 
 namespace App\Controller\Lsp;
 
-use App\Lsp\Category\CategoryRepository;
+use App\Lsp\File\File;
 use App\Lsp\File\FileDeletion;
 use App\Lsp\File\FileDetails;
 use App\Lsp\File\FileDetailsType;
-use App\Lsp\File\FileEdit;
-use App\Lsp\File\FileRepository;
+use App\Lsp\File\FileVoter;
+use App\Lsp\License\LicenseRepository;
 use App\Lsp\Rating\RatingRepository;
-use App\Lsp\Submission\DraftStorage;
+use App\Lsp\Submission\Drafts;
 use App\Lsp\Submission\FileSubmission;
-use App\Lsp\Submission\FileTypeCatalog;
 use App\Lsp\Submission\InvalidDraftSubmissionException;
-use App\Lsp\Submission\InvalidSubmissionException;
 use App\Lsp\Submission\UnsupportedFileTypeException;
 use App\Lsp\Submission\UploadType;
+use App\Lsp\Upload\Filename;
 use App\Security\User;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bridge\Doctrine\Attribute\MapEntity;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
+use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
-final class SubmissionController extends AbstractLspController
+final class SubmissionController extends AbstractController
 {
-    private const DRAFTS = 'lsp_drafts';
-
     public function __construct(
-        CategoryRepository $categories,
-        private readonly FileRepository $files,
         private readonly RatingRepository $ratings,
         private readonly FileSubmission $submissions,
         private readonly FileDeletion $fileDeletion,
-        private readonly FileEdit $fileEdit,
-        private readonly DraftStorage $drafts,
-        private readonly FileTypeCatalog $fileTypes,
-    ) {
-        parent::__construct($categories);
+        private readonly Drafts $drafts,
+        private readonly LicenseRepository $licenses,
+        private readonly EntityManagerInterface $entityManager,
+    ) {}
+
+    #[IsGranted('ROLE_USER')]
+    #[IsGranted(FileVoter::RATE, 'file')]
+    #[IsCsrfTokenValid('rate-file')]
+    public function rate(
+        #[MapEntity(expr: 'repository.findFile(id)')] File $file,
+        int $stars,
+        #[CurrentUser] User $user,
+    ): Response {
+        $this->ratings->set($file, $user, $stars);
+
+        return $this->redirectToRoute('lsp_show', ['id' => $file->getId()]);
     }
 
     #[IsGranted('ROLE_USER')]
-    public function rate(int $id, int $stars): Response
-    {
-        /** @var User $user */
-        $user = $this->getUser();
-
-        $file = $this->files->findFile($id);
-
-        if ($file === null || $stars < 1 || $stars > 5) {
-            return $this->redirectToRoute('lsp_show', ['id' => $id]);
-        }
-
-        if ($file->canBeRatedBy($user)) {
-            $this->ratings->set($file, $user, $stars);
-        }
-
-        return $this->redirectToRoute('lsp_show', ['id' => $id]);
-    }
-
-    #[IsGranted('ROLE_USER')]
-    public function deleteFile(int $id, Request $request): Response
-    {
-        /** @var User $user */
-        $user = $this->getUser();
-
-        $file = $this->files->findFile($id);
-
-        if ($file === null) {
-            return $this->errorResponse('File not found.', Response::HTTP_NOT_FOUND);
-        }
-
-        if (!$file->canBeEditedBy($user)) {
-            return $this->redirectToRoute('lsp_show', ['id' => $id]);
-        }
-
-        if ($request->request->get('confirmation') === 'true') {
-            $this->fileDeletion->delete($file);
-
-            return $this->render('lsp/message.twig', [
-                ...$this->categoryNav(),
-                'titles'   => ['Delete'],
-                'severity' => 'success',
-                'icon'     => 'lucide:circle-check',
-                'title'    => 'Success',
-                'message'  => 'File deleted successfully.',
-                'redirect' => '/lsp',
-                'counter'  => 3,
+    #[IsGranted(FileVoter::EDIT, 'file')]
+    #[IsCsrfTokenValid('delete-file', methods: ['POST'])]
+    public function deleteFile(
+        #[MapEntity(expr: 'repository.findFile(id)')] File $file,
+        Request $request,
+    ): Response {
+        if (!$request->isMethod('POST')) {
+            return $this->render('lsp/delete_file.twig', [
+                'file_name' => $file->getFilename(),
+                'file_id'   => $file->getId(),
             ]);
         }
 
-        return $this->render('lsp/delete_file.twig', [
-            ...$this->categoryNav(),
-            'file_name' => $file->getFilename(),
-            'file_id'   => $id,
-        ]);
+        $this->fileDeletion->delete($file);
+        $this->addFlash('success', sprintf('Deleted %s.', $file->getFilename()));
+
+        return $this->redirectToRoute('lsp_index');
     }
 
     #[IsGranted('ROLE_USER')]
-    public function editFile(int $id, Request $request): Response
-    {
-        /** @var User $user */
-        $user = $this->getUser();
-
-        $file = $this->files->findFile($id);
-
-        if ($file === null) {
-            return $this->errorResponse('File not found.', Response::HTTP_NOT_FOUND);
-        }
-
-        if (!$file->canBeEditedBy($user)) {
-            return $this->errorResponse('You cannot edit this file.', Response::HTTP_FORBIDDEN);
-        }
-
+    #[IsGranted(FileVoter::EDIT, 'file')]
+    public function editFile(
+        #[MapEntity(expr: 'repository.findFile(id)')] File $file,
+        Request $request,
+    ): Response {
         $details = FileDetails::of($file);
         $form = $this->createForm(FileDetailsType::class, $details, [
-            'extension' => $this->fileTypes->extensionOf($file->getFilename()),
+            'extension' => $file->getExtension(),
         ]);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            try {
-                $this->fileEdit->apply($file, $details);
-            } catch (InvalidSubmissionException $e) {
-                return $this->errorResponse($e->getMessage(), Response::HTTP_UNPROCESSABLE_ENTITY);
-            }
+            $file->edit($details->subcategory, $details->license, $details->description);
+            $this->entityManager->flush();
 
-            return $this->redirectToRoute('lsp_show', ['id' => $id]);
+            return $this->redirectToRoute('lsp_show', ['id' => $file->getId()]);
         }
 
         return $this->render('lsp/edit_file.twig', [
-            ...$this->categoryNav($file->getCategory()?->getName() ?? '', $file->getSubcategory()?->getName() ?? ''),
-            'titles'   => ['Edit', $file->getFilename()],
-            'form'     => $form,
-            'file_id'  => $id,
+            'form'        => $form,
+            'category'    => $file->getCategory()?->getName(),
+            'subcategory' => $file->getSubcategory()?->getName(),
+            'file_id'     => $file->getId(),
             'filename' => $file->getFilename(),
             'size'     => null,
         ]);
@@ -154,12 +115,6 @@ final class SubmissionController extends AbstractLspController
             try {
                 $draft = $this->drafts->open($upload);
 
-                $session = $request->getSession();
-                $session->set(self::DRAFTS, [
-                    ...$session->get(self::DRAFTS, []),
-                    $draft => $upload->getClientOriginalName(),
-                ]);
-
                 return $this->redirectToRoute('lsp_add_details', ['draft' => $draft]);
             } catch (UnsupportedFileTypeException $e) {
                 $form->get('file')->addError(new FormError($e->getMessage()));
@@ -167,50 +122,33 @@ final class SubmissionController extends AbstractLspController
         }
 
         return $this->render('lsp/add_file.twig', [
-            ...$this->categoryNav(),
             'form' => $form,
         ]);
     }
 
     #[IsGranted('ROLE_USER')]
-    public function describeFile(string $draft, Request $request): Response
+    public function describeFile(string $draft, Request $request, #[CurrentUser] User $user): Response
     {
-        /** @var User $user */
-        $user = $this->getUser();
-
-        $session = $request->getSession();
-        $drafts = $session->get(self::DRAFTS, []);
-
         try {
-            $filename = $drafts[$draft] ?? throw new InvalidDraftSubmissionException();
-            $this->drafts->assertResumable($draft);
+            $filename = $this->drafts->resume($draft);
         } catch (InvalidDraftSubmissionException $e) {
-            return $this->errorResponse($e->getMessage(), Response::HTTP_BAD_REQUEST);
+            throw $this->createNotFoundException($e->getMessage(), $e);
         }
 
         $details = new FileDetails();
-        $details->license = 'Creative Commons (by)';
+        $details->license = $this->licenses->findDefault();
         $form = $this->createForm(FileDetailsType::class, $details, [
-            'extension' => $this->fileTypes->extensionOf($filename),
+            'extension' => Filename::extension($filename),
         ]);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            try {
-                $fileId = $this->submissions->accept($draft, $filename, $details, $user);
-            } catch (InvalidSubmissionException $e) {
-                return $this->errorResponse($e->getMessage(), Response::HTTP_UNPROCESSABLE_ENTITY);
-            }
-
-            unset($drafts[$draft]);
-            $session->set(self::DRAFTS, $drafts);
+            $fileId = $this->submissions->accept($draft, $filename, $details, $user);
 
             return $this->redirectToRoute('lsp_show', ['id' => $fileId]);
         }
 
         return $this->render('lsp/edit_file.twig', [
-            ...$this->categoryNav(),
-            'titles'   => ['<a href="/lsp/add">Add File</a>', htmlspecialchars($filename)],
             'form'     => $form,
             'file_id'  => null,
             'filename' => $filename,

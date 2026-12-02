@@ -31,8 +31,13 @@
     </form>
 {% endmacro %}
 
+{% macro user_url(login) %}{{ path('lsp_index', {action: 'browse', user: login}) }}{% endmacro %}
+
+{% macro category_url(category, subcategory = null) %}{{ path('lsp_index', {action: 'browse', category: category, subcategory: subcategory}) }}{% endmacro %}
+
 {% macro user_link(login, realname = '') %}
-    <a class="lsp-user" href="/lsp?action=browse&amp;user={{ login|escape('url') }}">{{ realname ?: login }}</a>
+    {% import _self as m %}
+    <a class="lsp-user" href="{{ m.user_url(login) }}">{{ realname ?: login }}</a>
 {% endmacro %}
 
 {# Read-only average rating, e.g. "★ 4.2 (5)" #}
@@ -73,8 +78,8 @@
             <div class="lsp-post-meta">
                 {% if show_category or show_subcategory %}
                     <span class="lsp-where">
-                        {% if show_category %}<a class="lsp-chip {{ m.category_class(rs.category)|trim }}" href="/lsp?action=browse&amp;category={{ rs.category|escape('url') }}">{{ rs.category }}</a>{% endif %}
-                        {% if show_subcategory %}<a class="lsp-sub" href="/lsp?action=browse&amp;category={{ rs.category|escape('url') }}&amp;subcategory={{ rs.subcategory|escape('url') }}">{{ rs.subcategory }}</a>{% endif %}
+                        {% if show_category %}<a class="lsp-chip {{ m.category_class(rs.category)|trim }}" href="{{ m.category_url(rs.category) }}">{{ rs.category }}</a>{% endif %}
+                        {% if show_subcategory %}<a class="lsp-sub" href="{{ m.category_url(rs.category, rs.subcategory) }}">{{ rs.subcategory }}</a>{% endif %}
                     </span>
                 {% endif %}
                 {% if show_author %}{{ m.user_link(rs.login, rs.realname) }}{% endif %}
@@ -97,6 +102,17 @@
             </div>
         </div>
     </article>
+{% endmacro %}
+
+{% macro flashes() %}
+    {% for type, messages in app.flashes(['success', 'danger']) %}
+        {% for message in messages %}
+            <div class="alert alert-{{ type }} lsp-alert" role="{{ type == 'danger' ? 'alert' : 'status' }}">
+                {{ ux_icon(type == 'success' ? 'lucide:circle-check' : 'lucide:circle-alert') }}
+                <span>{{ message }}</span>
+            </div>
+        {% endfor %}
+    {% endfor %}
 {% endmacro %}
 
 {# Shown above a form that publishes something #}

@@ -6,10 +6,12 @@ namespace App\Lsp\License;
 
 use Doctrine\ORM\Mapping as ORM;
 
-#[ORM\Entity]
+#[ORM\Entity(repositoryClass: LicenseRepository::class)]
 #[ORM\Table(name: 'licenses')]
 class License
 {
+    public const DEFAULT = 'Creative Commons (by)';
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]

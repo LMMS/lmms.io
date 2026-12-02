@@ -8,20 +8,17 @@ use App\Lsp\Account\AccountService;
 use App\Lsp\Account\Registration;
 use App\Lsp\Account\RegistrationType;
 use App\Lsp\Account\SettingsUpdate;
-use App\Lsp\Category\CategoryRepository;
 use App\Security\User;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
-final class AccountController extends AbstractLspController
+final class AccountController extends AbstractController
 {
     public function __construct(
-        CategoryRepository $categories,
         private readonly AccountService $accounts,
-    ) {
-        parent::__construct($categories);
-    }
+    ) {}
 
     #[IsGranted('ROLE_USER')]
     public function settings(Request $request): Response
@@ -35,26 +32,17 @@ final class AccountController extends AbstractLspController
 
             if ($error !== null) {
                 return $this->render('lsp/user_settings.twig', [
-                    ...$this->categoryNav(),
                     'realname' => $update->realname,
                     'error'    => $error,
                 ]);
             }
 
-            return $this->render('lsp/message.twig', [
-                ...$this->categoryNav(),
-                'titles'   => ['User Settings'],
-                'severity' => 'success',
-                'icon'     => 'lucide:circle-check',
-                'title'    => 'Success',
-                'message'  => 'Account settings have been updated.',
-                'redirect' => '/lsp/settings',
-                'counter'  => 3,
-            ]);
+            $this->addFlash('success', 'Your settings have been saved.');
+
+            return $this->redirectToRoute('lsp_settings');
         }
 
         return $this->render('lsp/user_settings.twig', [
-            ...$this->categoryNav(),
             'realname' => $user->getRealname() ?? '',
             'error'    => null,
         ]);
@@ -71,20 +59,12 @@ final class AccountController extends AbstractLspController
         if ($form->isSubmitted() && $form->isValid()) {
             $this->accounts->register($registration);
 
-            return $this->render('lsp/message.twig', [
-                ...$this->categoryNav(),
-                'titles'   => ['Register'],
-                'severity' => 'success',
-                'icon'     => 'lucide:circle-check',
-                'title'    => 'Success',
-                'message'  => '<strong>' . htmlspecialchars($registration->login, ENT_QUOTES) . '</strong> has been successfully created. <a href=\'/lsp/login\'>Login here</a>.',
-                'redirect' => '',
-                'counter'  => 0,
-            ]);
+            $this->addFlash('success', sprintf('Welcome, %s! Your account is ready, log in below.', $registration->login));
+
+            return $this->redirectToRoute('lsp_login');
         }
 
         return $this->render('lsp/register.twig', [
-            ...$this->categoryNav(),
             'form' => $form,
         ]);
     }

@@ -4,30 +4,33 @@ declare(strict_types=1);
 
 namespace App\Lsp\File;
 
-use App\Lsp\Submission\FileTypeCatalog;
+use App\Lsp\Category\Subcategory;
+use App\Lsp\Category\SubcategoryRepository;
+use App\Lsp\License\License;
+use Doctrine\ORM\EntityRepository;
+use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
-use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
 final class FileDetailsType extends AbstractType
 {
-    public function __construct(
-        private readonly FileTypeCatalog $fileTypes,
-    ) {}
-
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
-        $categories = array_column($this->fileTypes->categoriesFor($options['extension']), 'value');
-        $licenses   = $this->fileTypes->licenses();
-
         $builder
-            ->add('category', ChoiceType::class, [
-                'choices' => array_combine($categories, $categories),
+            ->add('subcategory', EntityType::class, [
+                'label'           => 'Category',
+                'class'           => Subcategory::class,
+                'query_builder'   => fn (SubcategoryRepository $subcategories) => $subcategories->queryForExtension($options['extension']),
+                'choice_label'    => fn (Subcategory $subcategory): string => $subcategory->getCategory()->getName() . ' - ' . $subcategory->getName(),
+                'invalid_message' => 'Please choose a category from the list.',
             ])
-            ->add('license', ChoiceType::class, [
-                'choices' => array_combine($licenses, $licenses),
+            ->add('license', EntityType::class, [
+                'class'           => License::class,
+                'query_builder'   => fn (EntityRepository $licenses) => $licenses->createQueryBuilder('l')->orderBy('l.name'),
+                'choice_label'    => 'name',
+                'invalid_message' => 'Please choose a license from the list.',
             ])
             ->add('description', TextareaType::class, [
                 'required'   => false,

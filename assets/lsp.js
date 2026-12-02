@@ -1,27 +1,6 @@
 import './styles/lsp.css';
 
 /*
- * Redirect page if alert contains a data-redirect tag
- */
-document.querySelectorAll('[data-redirect]').forEach((alert) => {
-    if (!alert.dataset.redirect) {
-        return;
-    }
-    const counter = document.querySelector('.redirect-counter');
-    let seconds = counter ? parseInt(counter.textContent) : 5;
-    const timer = window.setInterval(() => {
-        seconds--;
-        if (counter) {
-            counter.textContent = Math.max(seconds, 0);
-        }
-        if (seconds <= 0) {
-            window.clearInterval(timer);
-            window.location = alert.dataset.redirect;
-        }
-    }, 1000);
-});
-
-/*
  * Close the user menu on a click outside of it or on Escape
  */
 const menu = document.querySelector('.lsp-menu');

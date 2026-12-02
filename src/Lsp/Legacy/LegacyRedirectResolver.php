@@ -37,7 +37,7 @@ final readonly class LegacyRedirectResolver
 
         $rate = (int) $q->get('rate', 0);
         if ($rate >= 1 && $rate <= 5 && $fileId !== null) {
-            return ['lsp_rate', ['id' => $fileId, 'stars' => $rate]];
+            return ['lsp_show', ['id' => $fileId]];
         }
 
         if ($q->get('account') === 'settings') {

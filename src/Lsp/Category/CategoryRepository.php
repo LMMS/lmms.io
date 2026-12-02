@@ -19,11 +19,11 @@ final class CategoryRepository extends ServiceEntityRepository
     }
 
     /**
-     * @return list<array{name: string, count: int, url: string, active: bool, subcategories: list<array{name: string, count: int, url: string, active: bool}>}>
+     * @return list<CategoryCount>
      */
-    public function getAll(string $activeCategory = '', string $activeSubcategory = ''): array
+    public function withCounts(): array
     {
-        $rows = $this->getEntityManager()->createQuery(
+        $categories = $this->getEntityManager()->createQuery(
             'SELECT c.id, c.name, COUNT(p.id) AS file_count
             FROM ' . Category::class . ' c
             LEFT JOIN ' . File::class . ' p WITH p.category = c
@@ -31,61 +31,22 @@ final class CategoryRepository extends ServiceEntityRepository
             ORDER BY c.id',
         )->getArrayResult();
 
-        $result = [];
-        foreach ($rows as $row) {
-            $active   = $activeCategory !== '' && $activeCategory === $row['name'];
-            $result[] = [
-                'name'          => $row['name'],
-                'count'         => (int) $row['file_count'],
-                'url'           => '/lsp?action=browse&category=' . rawurlencode($row['name']),
-                'active'        => $active,
-                'subcategories' => $active ? $this->getSubcategories($row['name'], $row['id'], $activeSubcategory) : [],
-            ];
-        }
-
-        return $result;
-    }
-
-    // From the form's "Category - Subcategory" value
-    public function resolveCombined(string $categorySubcategory): ?Subcategory
-    {
-        [$categoryName, $subcategoryName] = array_map('trim', explode(' - ', $categorySubcategory, 2)) + ['', ''];
-
-        return $this->getEntityManager()->createQuery(
-            'SELECT s, c FROM ' . Subcategory::class . ' s
-            JOIN s.category c
-            WHERE c.name = :category AND LOWER(s.name) = LOWER(:subcategory)',
-        )
-            ->setParameter('category', $categoryName)
-            ->setParameter('subcategory', $subcategoryName)
-            ->setMaxResults(1)
-            ->getOneOrNullResult();
-    }
-
-    private function getSubcategories(string $category, int $categoryId, string $activeSubcategory): array
-    {
-        $rows = $this->getEntityManager()->createQuery(
-            'SELECT s.name, COUNT(p.id) AS file_count
+        $subcategories = $this->getEntityManager()->createQuery(
+            'SELECT IDENTITY(s.category) AS category_id, s.name, COUNT(p.id) AS file_count
             FROM ' . Subcategory::class . ' s
-            LEFT JOIN ' . File::class . ' p WITH p.subcategory = s AND p.category = :id
-            WHERE s.category = :id
-            GROUP BY s.name
+            LEFT JOIN ' . File::class . ' p WITH p.subcategory = s AND p.category = s.category
+            GROUP BY s.category, s.name
             ORDER BY s.name',
-        )
-            ->setParameter('id', $categoryId)
-            ->getArrayResult();
+        )->getArrayResult();
 
-        $result = [];
-        foreach ($rows as $row) {
-            $result[] = [
-                'name'   => $row['name'],
-                'count'  => (int) $row['file_count'],
-                'url'    => '/lsp?action=browse&category=' . rawurlencode($category)
-                          . '&subcategory=' . rawurlencode($row['name']),
-                'active' => $activeSubcategory === $row['name'],
-            ];
+        $byCategory = [];
+        foreach ($subcategories as $row) {
+            $byCategory[$row['category_id']][] = new SubcategoryCount($row['name'], (int) $row['file_count']);
         }
 
-        return $result;
+        return array_map(
+            fn (array $row): CategoryCount => new CategoryCount($row['name'], (int) $row['file_count'], $byCategory[$row['id']] ?? []),
+            $categories,
+        );
     }
 }

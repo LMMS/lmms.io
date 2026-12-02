@@ -41,13 +41,13 @@ final class SubmissionUploadTest extends AbstractLspWebTestCase
         $draft = 'drafts/' . basename($detailsUrl);
         self::assertTrue($this->uploads()->fileExists($draft));
 
-        [$pair] = $this->pickCategoryPair();
+        [$subcategoryId] = $this->pickSubcategory();
         $crawler = $this->client->followRedirect();
         self::assertSelectorTextContains('.lsp-form-file', 'fixture-upload.mmpz');
 
         $this->client->submit($crawler->selectButton('Publish')->form([
-            'file_details[category]'    => $pair,
-            'file_details[license]'     => $this->pickLicenseName(),
+            'file_details[subcategory]' => (string) $subcategoryId,
+            'file_details[license]'     => (string) $this->pickLicense(),
             'file_details[description]' => 'e2e test upload',
         ]));
 
@@ -70,7 +70,7 @@ final class SubmissionUploadTest extends AbstractLspWebTestCase
         self::assertFalse($this->uploads()->fileExists($draft));
 
         $this->client->request('GET', $detailsUrl);
-        self::assertResponseStatusCodeSame(400);
+        self::assertResponseStatusCodeSame(404);
 
         $this->client->request('GET', '/lsp/download/' . $newId);
         self::assertResponseIsSuccessful();
@@ -91,8 +91,8 @@ final class SubmissionUploadTest extends AbstractLspWebTestCase
 
         $crawler = $this->client->followRedirect();
         $this->client->submit($crawler->selectButton('Publish')->form([
-            'file_details[category]' => $this->pickCategoryPairFor('.png'),
-            'file_details[license]'  => $this->pickLicenseName(),
+            'file_details[subcategory]' => (string) $this->pickSubcategory('.png')[0],
+            'file_details[license]'     => (string) $this->pickLicense(),
         ]));
         $location = (string) $this->client->getResponse()->headers->get('Location');
         $fileId = (int) substr($location, strrpos($location, '/') + 1);
@@ -111,7 +111,7 @@ final class SubmissionUploadTest extends AbstractLspWebTestCase
         $this->client->request('GET', '/lsp');
         self::assertSelectorExists(sprintf('.lsp-post-media img[src="/media/lsp-previews/%s"][loading="lazy"]', $preview['location']));
 
-        $this->client->request('POST', '/lsp/delete/' . $fileId, ['confirmation' => 'true']);
+        $this->deleteFile($fileId);
 
         self::assertFalse($this->previewStorage()->fileExists($preview['location']));
         self::assertFalse($this->uploads()->fileExists((string) $fileId));
@@ -133,7 +133,7 @@ final class SubmissionUploadTest extends AbstractLspWebTestCase
     {
         $this->client->request('GET', '/lsp/add/' . bin2hex(random_bytes(16)));
 
-        self::assertResponseStatusCodeSame(400);
+        self::assertResponseStatusCodeSame(404);
     }
 
     private function upload(string $filename, string $contents): void
@@ -155,18 +155,5 @@ final class SubmissionUploadTest extends AbstractLspWebTestCase
     private function previewStorage(): FilesystemOperator
     {
         return self::getContainer()->get('lsp.previews.storage');
-    }
-
-    private function pickCategoryPairFor(string $extension): string
-    {
-        return (string) $this->connection->fetchOne(
-            "SELECT CONCAT(c.name, ' - ', s.name)
-             FROM filetypes ft
-             JOIN categories c ON c.id = ft.category_id
-             JOIN subcategories s ON s.category_id = c.id
-             WHERE ft.extension = :ext
-             LIMIT 1",
-            ['ext' => $extension],
-        );
     }
 }

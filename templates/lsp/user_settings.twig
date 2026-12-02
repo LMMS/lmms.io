@@ -10,7 +10,7 @@
     <form class="lsp-panel lsp-form" action="{{ path('lsp_settings') }}" method="post">
         <div class="lsp-form-file">
             <div>
-                <strong>@{{ username }}</strong>
+                <strong>@{{ app.user.userIdentifier }}</strong>
                 <span class="text-body-secondary d-block">Usernames cannot be changed</span>
             </div>
         </div>

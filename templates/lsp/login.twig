@@ -1,5 +1,7 @@
 {% extends 'lsp/base.twig' %}
 
+{% import 'lsp/macros.twig' as lsp %}
+
 {% block title %}LMMS | Log in{% endblock %}
 
 {% block lsp_layout %}
@@ -7,6 +9,7 @@
     <div class="lsp-panel lsp-form">
         <h1 class="lsp-title">Welcome back</h1>
         <p class="text-body-secondary">Log in to upload, rate and comment.</p>
+        {{ lsp.flashes() }}
         {% if error %}
             <div class="alert alert-danger lsp-alert" role="alert">
                 {{ ux_icon('lucide:circle-alert') }}<span>{{ error.messageKey|trans(error.messageData, 'security') }}</span>

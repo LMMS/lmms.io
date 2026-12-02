@@ -4,26 +4,23 @@ declare(strict_types=1);
 
 namespace App\Controller\Lsp;
 
-use App\Lsp\Category\CategoryRepository;
 use App\Lsp\Comment\CommentInput;
 use App\Lsp\Comment\CommentRepository;
 use App\Lsp\Comment\CommentType;
 use App\Lsp\File\FileRepository;
 use App\Lsp\Legacy\LegacyRedirectResolver;
 use App\Security\User;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-final class BrowseController extends AbstractLspController
+final class BrowseController extends AbstractController
 {
     public function __construct(
-        CategoryRepository $categories,
         private readonly FileRepository $files,
         private readonly LegacyRedirectResolver $legacyRedirects,
         private readonly CommentRepository $comments,
-    ) {
-        parent::__construct($categories);
-    }
+    ) {}
 
     public function index(Request $request): Response
     {
@@ -54,7 +51,8 @@ final class BrowseController extends AbstractLspController
         );
 
         return $this->render('lsp/results_list.twig', [
-            ...$this->categoryNav($category, $subcategory),
+            'category'      => $category,
+            'subcategory'   => $subcategory,
             'rows'          => $rows,
             'count'         => $count,
             'page'          => $page,
@@ -71,15 +69,7 @@ final class BrowseController extends AbstractLspController
         /** @var User|null $user */
         $user = $this->getUser();
 
-        $row = $this->files->findById($id, $user?->getId());
-
-        if ($row === null) {
-            return $this->render('lsp/show_file.twig', [
-                ...$this->categoryNav(),
-                'rows'         => [],
-                'comment_form' => null,
-            ], new Response('', Response::HTTP_NOT_FOUND));
-        }
+        $row = $this->files->findById($id, $user?->getId()) ?? throw $this->createNotFoundException();
 
         $commentForm = null;
 
@@ -99,7 +89,6 @@ final class BrowseController extends AbstractLspController
         }
 
         return $this->render('lsp/show_file.twig', [
-            ...$this->categoryNav($row['category'], $row['subcategory']),
             'rows'         => [$row],
             'comment_form' => $commentForm,
         ]);

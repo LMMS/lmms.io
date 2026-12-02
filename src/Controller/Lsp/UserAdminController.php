@@ -5,54 +5,37 @@ declare(strict_types=1);
 namespace App\Controller\Lsp;
 
 use App\Lsp\Account\UserDeletion;
-use App\Lsp\Category\CategoryRepository;
-use App\Security\UserRepository;
+use App\Security\User;
+use App\Security\UserVoter;
+use Symfony\Bridge\Doctrine\Attribute\MapEntity;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
-final class UserAdminController extends AbstractLspController
+final class UserAdminController extends AbstractController
 {
     public function __construct(
-        CategoryRepository $categories,
-        private readonly UserRepository $users,
         private readonly UserDeletion $userDeletion,
-    ) {
-        parent::__construct($categories);
-    }
+    ) {}
 
     #[IsGranted('ROLE_ADMIN')]
-    public function deleteUser(string $login, Request $request): Response
-    {
-        if (!$this->isCsrfTokenValid('delete-user', $request->request->getString('_token'))) {
-            return $this->errorResponse('Your session expired. Please try again.', Response::HTTP_BAD_REQUEST);
-        }
-
-        $user = $this->users->loadUserByIdentifier($login);
-
-        if ($user === null) {
-            return $this->errorResponse('User not found.', Response::HTTP_NOT_FOUND);
-        }
-
-        if ($user->isAdmin()) {
-            return $this->errorResponse('Admins cannot be deleted.', Response::HTTP_FORBIDDEN);
-        }
-
+    #[IsCsrfTokenValid('delete-user')]
+    #[IsGranted(UserVoter::DELETE, 'user')]
+    public function deleteUser(
+        #[MapEntity(mapping: ['login' => 'login'])] User $user,
+        Request $request,
+    ): Response {
         if ($request->request->getString('confirmation') !== $user->getUserIdentifier()) {
-            return $this->errorResponse('The login you typed does not match. Nothing was deleted.', Response::HTTP_BAD_REQUEST);
+            $this->addFlash('danger', 'The login you typed does not match. Nothing was deleted.');
+
+            return $this->redirectToRoute('lsp_index', ['action' => 'browse', 'user' => $user->getUserIdentifier()]);
         }
 
         $this->userDeletion->delete($user);
+        $this->addFlash('success', sprintf('Deleted @%s.', $user->getUserIdentifier()));
 
-        return $this->render('lsp/message.twig', [
-            ...$this->categoryNav(),
-            'titles'   => ['Delete user'],
-            'severity' => 'success',
-            'icon'     => 'lucide:circle-check',
-            'title'    => 'Success',
-            'message'  => 'User deleted successfully.',
-            'redirect' => '/lsp',
-            'counter'  => 3,
-        ]);
+        return $this->redirectToRoute('lsp_index');
     }
 }

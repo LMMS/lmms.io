@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Lsp\Preview\Image;
 
+use App\Lsp\Upload\Filename;
 use Intervention\Image\Exceptions\RuntimeException;
 use Intervention\Image\ImageManager;
 
@@ -23,7 +24,7 @@ final class WebpImageConverter
 
     public function supports(string $filename): bool
     {
-        return in_array(strtolower(pathinfo($filename, PATHINFO_EXTENSION)), self::EXTENSIONS, true);
+        return in_array(Filename::extension($filename), self::EXTENSIONS, true);
     }
 
     public function convert(string $data): ?ConvertedImage

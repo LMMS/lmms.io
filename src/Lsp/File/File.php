@@ -7,6 +7,7 @@ namespace App\Lsp\File;
 use App\Lsp\Category\Category;
 use App\Lsp\Category\Subcategory;
 use App\Lsp\License\License;
+use App\Lsp\Upload\Filename;
 use App\Security\User;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -80,6 +81,11 @@ class File
     public function getFilename(): string
     {
         return $this->filename;
+    }
+
+    public function getExtension(): string
+    {
+        return Filename::extension($this->filename);
     }
 
     public function getDescription(): ?string

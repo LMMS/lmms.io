@@ -2,8 +2,7 @@
 
 {% import 'lsp/macros.twig' as lsp %}
 
-{% set subcategory = subcategory ?? '' %}
-{% set active_category = category_list|filter(c => c.active)|first %}
+{% set active_category = lsp_categories()|filter(c => c.name == category)|first %}
 {% set home_active = search == '' and browse_user == '' and category == '' %}
 
 {# The current listing's URL with some query parameters changed; empty values are dropped #}
@@ -18,14 +17,14 @@
     {% set tally = count|number_format ~ ' ' ~ (count == 1 ? noun[0] : noun[1]) %}
     {% if search %}
         {% set title = 'Results for "' ~ search ~ '"' %}
-        {% set crumbs = category ? [[category, active_category.url ?? '']] : [] %}
+        {% set crumbs = category ? [[category, lsp.category_url(category)]] : [] %}
     {% elseif browse_user %}
         {% set title = (rows|first).realname ?? browse_user %}
         {% set tally = '@' ~ browse_user ~ ' · ' ~ tally %}
         {% set crumbs = [] %}
     {% else %}
         {% set title = subcategory ?: (category ?: 'All uploads') %}
-        {% set crumbs = subcategory ? [[category, active_category.url ?? '']] : [] %}
+        {% set crumbs = subcategory ? [[category, lsp.category_url(category)]] : [] %}
     {% endif %}
 
     {# The sidebar already says where a top-level listing is; a trail only helps one level down #}
@@ -34,7 +33,7 @@
         <div class="lsp-feed-title">
             <h1 class="lsp-title">{{ title }}</h1>
             <span class="lsp-feed-tally">{{ tally }}</span>
-            {% if browse_user and is_admin and browse_user != username %}
+            {% if browse_user and is_granted('ROLE_ADMIN') and browse_user != app.user?.userIdentifier %}
                 {{ lsp.delete_user_button(browse_user) }}
             {% endif %}
         </div>
@@ -61,9 +60,9 @@
 
     {% if active_category and active_category.subcategories %}
         <nav class="lsp-chips" aria-label="Subcategories">
-            <a class="lsp-chip-link{{ subcategory == '' ? ' active' : '' }}" href="{{ active_category.url }}">All</a>
-            {% for sub in active_category.subcategories|filter(s => s.count > 0 or s.active) %}
-                <a class="lsp-chip-link{{ sub.active ? ' active' : '' }}" href="{{ sub.url }}">{{ sub.name }} <span class="lsp-count">{{ sub.count }}</span></a>
+            <a class="lsp-chip-link{{ subcategory == '' ? ' active' : '' }}" href="{{ lsp.category_url(category) }}">All</a>
+            {% for sub in active_category.subcategories|filter(s => s.count > 0 or s.name == subcategory) %}
+                <a class="lsp-chip-link{{ sub.name == subcategory ? ' active' : '' }}" href="{{ lsp.category_url(category, sub.name) }}">{{ sub.name }} <span class="lsp-count">{{ sub.count }}</span></a>
             {% endfor %}
         </nav>
     {% endif %}

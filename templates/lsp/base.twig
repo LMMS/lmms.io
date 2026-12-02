@@ -2,8 +2,8 @@
 
 {% import 'lsp/macros.twig' as lsp %}
 
-{% set category_list = category_list ?? [] %}
 {% set category = category ?? '' %}
+{% set subcategory = subcategory ?? '' %}
 {% set search = search ?? '' %}
 
 {% block content %}
@@ -22,20 +22,20 @@
             <kbd class="lsp-search-key" aria-hidden="true">/</kbd>
         </form>
         <div class="lsp-bar-actions">
-            {% if username %}
+            {% if app.user %}
                 <a class="btn btn-lsp" href="{{ path('lsp_add') }}">{{ ux_icon('lucide:plus') }}<span class="d-none d-sm-inline">&nbsp;Upload</span></a>
                 <details class="lsp-menu">
                     <summary aria-label="Account menu">
                         {{ ux_icon('lucide:user', {class: 'icon text-body-secondary'}) }}
-                        <span class="lsp-menu-name">{{ username }}</span>
+                        <span class="lsp-menu-name">{{ app.user.userIdentifier }}</span>
                         {{ ux_icon('lucide:chevron-down', {class: 'icon lsp-menu-caret'}) }}
                     </summary>
                     <div class="lsp-menu-list">
                         <div class="lsp-menu-head">
-                            Signed in as <strong>{{ username }}</strong>
-                            {% if is_admin %}<span class="lsp-menu-role">{{ ux_icon('lucide:shield') }} Admin</span>{% endif %}
+                            Signed in as <strong>{{ app.user.userIdentifier }}</strong>
+                            {% if is_granted('ROLE_ADMIN') %}<span class="lsp-menu-role">{{ ux_icon('lucide:shield') }} Admin</span>{% endif %}
                         </div>
-                        <a href="/lsp?action=browse&amp;user={{ username|escape('url') }}">{{ ux_icon('lucide:files', {class: 'icon icon-fw'}) }} My uploads</a>
+                        <a href="{{ lsp.user_url(app.user.userIdentifier) }}">{{ ux_icon('lucide:files', {class: 'icon icon-fw'}) }} My uploads</a>
                         <a href="{{ path('lsp_add') }}">{{ ux_icon('lucide:upload', {class: 'icon icon-fw'}) }} Upload a file</a>
                         <a href="{{ path('lsp_settings') }}">{{ ux_icon('lucide:settings', {class: 'icon icon-fw'}) }} Settings</a>
                         <hr>
@@ -56,21 +56,21 @@
         <a class="lsp-rail-link{{ home_active ?? false ? ' active' : '' }}" href="/lsp">
             {{ ux_icon('lucide:house', {class: 'icon icon-fw'}) }}
             <span>All uploads</span>
-            <span class="lsp-count">{{ category_list|reduce((sum, c) => sum + c.count, 0) }}</span>
+            <span class="lsp-count">{{ lsp_categories()|reduce((sum, c) => sum + c.count, 0) }}</span>
         </a>
         <span class="lsp-rail-label">Categories</span>
-        {% for cat in category_list %}
-            {% set sub_active = cat.subcategories|filter(s => s.active)|length > 0 %}
-            <a class="lsp-rail-link {{ lsp.category_class(cat.name)|trim }}{{ cat.active ? ' active' : '' }}" href="{{ cat.url }}"{% if cat.active and not sub_active %} aria-current="page"{% endif %}>
+        {% for cat in lsp_categories() %}
+            {% set cat_active = cat.name == category %}
+            <a class="lsp-rail-link {{ lsp.category_class(cat.name)|trim }}{{ cat_active ? ' active' : '' }}" href="{{ lsp.category_url(cat.name) }}"{% if cat_active and not subcategory %} aria-current="page"{% endif %}>
                 {{ lsp.category_icon(cat.name, 'icon icon-fw lsp-rail-icon') }}
                 <span>{{ cat.name }}</span>
                 <span class="lsp-count">{{ cat.count }}</span>
             </a>
             {# On desktops the subcategories nest here; phones get a chip row above the feed #}
-            {% if cat.subcategories %}
+            {% if cat_active %}
                 <div class="lsp-rail-subs {{ lsp.category_class(cat.name)|trim }}">
-                    {% for sub in cat.subcategories|filter(s => s.count > 0 or s.active) %}
-                        <a class="lsp-rail-sub{{ sub.active ? ' active' : '' }}" href="{{ sub.url }}"{% if sub.active %} aria-current="page"{% endif %}>
+                    {% for sub in cat.subcategories|filter(s => s.count > 0 or s.name == subcategory) %}
+                        <a class="lsp-rail-sub{{ sub.name == subcategory ? ' active' : '' }}" href="{{ lsp.category_url(cat.name, sub.name) }}"{% if sub.name == subcategory %} aria-current="page"{% endif %}>
                             <span>{{ sub.name }}</span>
                             <span class="lsp-count">{{ sub.count }}</span>
                         </a>
@@ -81,6 +81,7 @@
     </nav>
 
     <main class="lsp-main">
+        {{ lsp.flashes() }}
         {% block main_content %}{% endblock %}
     </main>
 
@@ -91,7 +92,7 @@
                     <h2 class="lsp-panel-title">LMMS Sharing Platform</h2>
                     <p>Share your projects, samples, presets and themes with the LMMS community.</p>
                     <a class="btn btn-lsp w-100" href="{{ path('lsp_add') }}">{{ ux_icon('lucide:upload') }}&nbsp; Upload your work</a>
-                    {% if not username %}
+                    {% if not app.user %}
                         <p class="lsp-about-join">New here? <a href="{{ path('lsp_register') }}">Create an account</a> to upload, rate and comment.</p>
                     {% endif %}
                 </section>

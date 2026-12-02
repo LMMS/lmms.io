@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Twig\Extension;
 
+use App\Lsp\Upload\Filename;
 use App\Twig\Runtime\LspExtensionRuntime;
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFilter;
@@ -24,8 +25,8 @@ final class LspExtension extends AbstractExtension
     {
         return [
             new TwigFilter('lsp_ago', $this->ago(...)),
-            new TwigFilter('lsp_stem', $this->stem(...)),
-            new TwigFilter('lsp_ext', $this->extension(...)),
+            new TwigFilter('lsp_stem', Filename::stem(...)),
+            new TwigFilter('lsp_ext', Filename::extension(...)),
             new TwigFilter('lsp_size', $this->size(...)),
         ];
     }
@@ -34,6 +35,7 @@ final class LspExtension extends AbstractExtension
     {
         return [
             new TwigFunction('lsp_preview_url', [LspExtensionRuntime::class, 'previewUrl']),
+            new TwigFunction('lsp_categories', [LspExtensionRuntime::class, 'categories']),
         ];
     }
 
@@ -54,24 +56,6 @@ final class LspExtension extends AbstractExtension
         }
 
         return 'just now';
-    }
-
-    /** "beat.tar.gz" → "beat" */
-    public function stem(string $filename): string
-    {
-        $ext = $this->extension($filename);
-
-        return $ext === '' ? $filename : substr($filename, 0, -strlen($ext) - 1);
-    }
-
-    /** "beat.tar.gz" → "tar.gz", "beat.mmpz" → "mmpz" */
-    public function extension(string $filename): string
-    {
-        if (preg_match('/\.(tar\.\w+|\w+)$/i', $filename, $match) !== 1) {
-            return '';
-        }
-
-        return strtolower($match[1]);
     }
 
     public function size(int|string $bytes): string

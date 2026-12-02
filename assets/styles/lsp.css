@@ -1198,6 +1198,7 @@ button.lsp-action-danger:hover {
 
 .lsp-stars {
   display: inline-flex;
+  margin: 0;
   flex-direction: row-reverse;
   font-size: 1rem;
 }
@@ -1207,8 +1208,12 @@ button.lsp-action-danger:hover {
   color: var(--lsp-border-strong);
 }
 
-.lsp-stars > a:hover {
-  text-decoration: none;
+.lsp-stars > button {
+  border: 0;
+  background: none;
+  font: inherit;
+  line-height: inherit;
+  cursor: pointer;
 }
 
 .lsp-rate.disabled .lsp-stars {
@@ -1238,13 +1243,13 @@ button.lsp-action-danger:hover {
   display: inline;
 }
 
-.lsp-rate:not(.disabled) .lsp-stars > a:hover .lsp-star .star-full,
-.lsp-rate:not(.disabled) .lsp-stars > a:hover ~ a .lsp-star .star-full {
+.lsp-rate:not(.disabled) .lsp-stars > button:hover .lsp-star .star-full,
+.lsp-rate:not(.disabled) .lsp-stars > button:hover ~ button .lsp-star .star-full {
   display: inline;
 }
 
-.lsp-rate:not(.disabled) .lsp-stars > a:hover .lsp-star .star-empty,
-.lsp-rate:not(.disabled) .lsp-stars > a:hover ~ a .lsp-star .star-empty {
+.lsp-rate:not(.disabled) .lsp-stars > button:hover .lsp-star .star-empty,
+.lsp-rate:not(.disabled) .lsp-stars > button:hover ~ button .lsp-star .star-empty {
   display: none;
 }
 

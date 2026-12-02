@@ -73,8 +73,9 @@ final class AccountControllerTest extends AbstractLspWebTestCase
         try {
             $this->submitRegistration(['registration[captcha]' => 'ABCDE']);
 
-            self::assertResponseIsSuccessful();
-            self::assertSelectorTextContains('.alert-success', 'successfully created');
+            self::assertResponseRedirects('/lsp/login');
+            $this->client->followRedirect();
+            self::assertSelectorTextContains('.alert-success', 'Welcome, brandnewuser!');
             self::assertSame('Brand New', $this->connection->fetchOne(
                 'SELECT realname FROM users WHERE login = :login',
                 ['login' => 'brandnewuser'],

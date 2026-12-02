@@ -12,7 +12,9 @@ class ExceptionController extends AbstractController
     public function showError(Request $request, FlattenException $exception, ?DebugLoggerInterface $logger = null)
     {
         $code = $exception->getStatusCode();
-        return new Response($this->renderView('errorpage.twig', [
+        $template = $code < 500 && str_starts_with($request->getPathInfo(), '/lsp') ? 'lsp/error.twig' : 'errorpage.twig';
+
+        return new Response($this->renderView($template, [
             'code' => $code
         ]), $code);
     }

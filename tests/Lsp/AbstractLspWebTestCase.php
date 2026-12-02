@@ -97,13 +97,12 @@ abstract class AbstractLspWebTestCase extends WebTestCase
     }
 
     /**
-     * @return array{0: string, 1: int, 2: int} {"Category - Subcategory", categoryId, subcategoryId}
+     * @return array{0: int, 1: int} {subcategoryId, categoryId}
      */
-    protected function pickCategoryPair(string $extension = '.mmpz'): array
+    protected function pickSubcategory(string $extension = '.mmpz'): array
     {
         $row = $this->connection->fetchAssociative(
-            'SELECT categories.id AS cid, categories.name AS cname,
-                    subcategories.id AS sid, subcategories.name AS sname
+            'SELECT subcategories.id AS sid, categories.id AS cid
              FROM filetypes
              INNER JOIN categories ON categories.id = filetypes.category_id
              INNER JOIN subcategories ON subcategories.category_id = categories.id
@@ -112,7 +111,7 @@ abstract class AbstractLspWebTestCase extends WebTestCase
             ['ext' => $extension],
         );
 
-        return [$row['cname'] . ' - ' . $row['sname'], (int) $row['cid'], (int) $row['sid']];
+        return [(int) $row['sid'], (int) $row['cid']];
     }
 
     protected function logIn(string $login = 'lsptest', string $password = 'lsptestpass'): void
@@ -121,8 +120,20 @@ abstract class AbstractLspWebTestCase extends WebTestCase
         $this->client->setServerParameter('PHP_AUTH_PW', $password);
     }
 
-    protected function pickLicenseName(): string
+    protected function rateFile(int $fileId, int $stars): void
     {
-        return (string) $this->connection->fetchOne('SELECT name FROM licenses LIMIT 1');
+        $crawler = $this->client->request('GET', '/lsp/' . $fileId);
+        $this->client->submit($crawler->filter(sprintf('.lsp-stars button[formaction$="/%d"]', $stars))->form());
+    }
+
+    protected function deleteFile(int $fileId): void
+    {
+        $crawler = $this->client->request('GET', '/lsp/delete/' . $fileId);
+        $this->client->submit($crawler->selectButton('Delete forever')->form());
+    }
+
+    protected function pickLicense(): int
+    {
+        return (int) $this->connection->fetchOne('SELECT id FROM licenses ORDER BY id DESC LIMIT 1');
     }
 }

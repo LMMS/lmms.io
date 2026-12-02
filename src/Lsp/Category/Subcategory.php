@@ -6,7 +6,7 @@ namespace App\Lsp\Category;
 
 use Doctrine\ORM\Mapping as ORM;
 
-#[ORM\Entity]
+#[ORM\Entity(repositoryClass: SubcategoryRepository::class)]
 #[ORM\Table(name: 'subcategories')]
 class Subcategory
 {
