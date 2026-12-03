@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Lsp;
 
+use App\Lsp\Project\AnalyzeProject;
+use League\Flysystem\FilesystemOperator;
+use Symfony\Component\Messenger\MessageBusInterface;
+
 final class BrowseControllerTest extends AbstractLspWebTestCase
 {
     public function testIndexReturns200(): void
@@ -132,5 +136,66 @@ final class BrowseControllerTest extends AbstractLspWebTestCase
             'SELECT c.name, s.name FROM files f JOIN categories c ON c.id = f.category_id JOIN subcategories s ON s.id = f.subcategory_id WHERE f.id = :id',
             ['id' => $fileId],
         );
+    }
+
+    public function testFiltersByPlugins(): void
+    {
+        $zynAndKicker = $this->analyzedProject('zynaddsubfx', 'kicker');
+        $zynOnly = $this->analyzedProject('zynaddsubfx');
+
+        $crawler = $this->client->request('GET', '/lsp/users/lsptest');
+        self::assertSelectorExists('#plugin-filter[hidden]');
+        self::assertSelectorExists('.lsp-filter-toggle[aria-expanded="false"]');
+        self::assertSame('2', $crawler->filter('input[value=zynaddsubfx]')->closest('label')->filter('.lsp-count')->text());
+        self::assertSame('1', $crawler->filter('input[value=kicker]')->closest('label')->filter('.lsp-count')->text());
+
+        $this->client->request('GET', '/lsp/users/lsptest?plugins[]=zynaddsubfx&plugins[]=kicker');
+        self::assertSelectorExists(sprintf('a[href="/lsp/%d"]', $zynAndKicker));
+        self::assertSelectorNotExists(sprintf('a[href="/lsp/%d"]', $zynOnly));
+        self::assertSelectorExists('#plugin-filter:not([hidden]) input[value=kicker][checked]');
+        self::assertSelectorTextContains('.lsp-filter-toggle .lsp-count', '2');
+
+        $crawler = $this->client->request('GET', '/lsp/users/lsptest?plugins=kicker');
+        self::assertSame('1', $crawler->filter('input[value=zynaddsubfx]')->closest('label')->filter('.lsp-count')->text());
+
+        $this->client->request('GET', '/lsp/users/lsptest?plugins=zynaddsubfx');
+        self::assertSelectorExists(sprintf('a[href="/lsp/%d"]', $zynAndKicker));
+        self::assertSelectorExists(sprintf('a[href="/lsp/%d"]', $zynOnly));
+
+        $this->client->request('GET', '/lsp/users/lsptest?plugins[]=organic');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.lsp-empty', 'Nothing uses all of these plugins.');
+        self::assertSelectorExists('input[value=organic][checked]');
+
+        $this->uploads()->delete((string) $zynAndKicker);
+        $this->uploads()->delete((string) $zynOnly);
+    }
+
+    public function testHidesPluginFilterWithoutAnalyzedFiles(): void
+    {
+        $this->client->request('GET', '/lsp/users/lsptest');
+
+        self::assertSelectorNotExists('.lsp-filter-toggle');
+        self::assertSelectorNotExists('#plugin-filter');
+    }
+
+    private function analyzedProject(string ...$instruments): int
+    {
+        $id = $this->createTestFile();
+        $tracks = implode('', array_map(
+            static fn (string $name) => sprintf('<track type="0"><instrumenttrack><instrument name="%s"/></instrumenttrack></track>', $name),
+            $instruments,
+        ));
+        $this->uploads()->write((string) $id, ProjectAnalyzerTest::qCompress(
+            '<?xml version="1.0"?><lmms-project creatorversion="1.2.2" type="song"><song><trackcontainer>' . $tracks . '</trackcontainer></song></lmms-project>',
+        ));
+        self::getContainer()->get(MessageBusInterface::class)->dispatch(new AnalyzeProject($id));
+
+        return $id;
+    }
+
+    private function uploads(): FilesystemOperator
+    {
+        return self::getContainer()->get('lsp.uploads.storage');
     }
 }

@@ -46,12 +46,50 @@
                 {{ lsp.delete_user_button(author.userIdentifier) }}
             {% endif %}
         </div>
-        <nav class="lsp-sort" aria-label="Sort by">
-            {% for key, label in {date: 'New', downloads: 'Popular', rating: 'Top rated'} %}
-                <a class="lsp-sort-link{{ search.sort == key ? ' active' : '' }}" href="{{ r.list_url({sort: key, order: null, page: null}) }}"{% if search.sort == key %} aria-current="true"{% endif %}>{{ label }}</a>
-            {% endfor %}
-        </nav>
+        <div class="lsp-feed-tools">
+            {% if plugin_counts %}
+                <button class="lsp-sort-link lsp-filter-toggle" type="button" aria-controls="plugin-filter" aria-expanded="{{ search.plugins ? 'true' : 'false' }}">
+                    {{ ux_icon('lucide:sliders-horizontal') }} Filter by plugin
+                    {%- if search.plugins %} <span class="lsp-count">{{ search.plugins|length }}</span>{% endif %}
+                </button>
+            {% endif %}
+            <nav class="lsp-sort" aria-label="Sort by">
+                {% for key, label in {date: 'New', downloads: 'Popular', rating: 'Top rated'} %}
+                    <a class="lsp-sort-link{{ search.sort == key ? ' active' : '' }}" href="{{ r.list_url({sort: key, order: null, page: null}) }}"{% if search.sort == key %} aria-current="true"{% endif %}>{{ label }}</a>
+                {% endfor %}
+            </nav>
+        </div>
     </div>
+
+    {% if plugin_counts %}
+        <form class="lsp-plugin-filter" id="plugin-filter" action="{{ app.request.pathInfo }}" method="get"{% if not search.plugins %} hidden{% endif %}>
+            {% for name in ['search', 'sort', 'order', 'commentsearch'] %}
+                {% if app.request.query.get(name) %}
+                    <input type="hidden" name="{{ name }}" value="{{ app.request.query.get(name) }}">
+                {% endif %}
+            {% endfor %}
+            {% for kind, heading in {instrument: 'Instruments', effect: 'Effects'} %}
+                {% set group = plugin_counts|filter(p => p.kind.value == kind) %}
+                {% if group %}
+                    <fieldset class="lsp-plugin-group">
+                        <legend>{{ heading }}</legend>
+                        {% for plugin in group %}
+                            <label class="lsp-plugin-option">
+                                <input class="form-check-input" type="checkbox" name="plugins[]" value="{{ plugin.name }}" {{ plugin.name in search.plugins ? 'checked' }}>
+                                {{ plugin.label }} <span class="lsp-count">{{ plugin.files }}</span>
+                            </label>
+                        {% endfor %}
+                    </fieldset>
+                {% endif %}
+            {% endfor %}
+            <div class="lsp-plugin-actions">
+                <button class="btn btn-sm btn-lsp" type="submit">Apply</button>
+                {% if search.plugins %}
+                    <a class="btn btn-sm btn-outline-secondary" href="{{ r.list_url({plugins: null, page: null}) }}">Clear</a>
+                {% endif %}
+            </div>
+        </form>
+    {% endif %}
 
     {% if search.text %}
         <form class="lsp-filter" action="{{ app.request.pathInfo }}" method="get">
@@ -81,7 +119,7 @@
             <div class="lsp-empty">
                 {{ ux_icon('lucide:search', {class: 'icon lsp-empty-icon'}) }}
                 <p><strong>Nothing here yet.</strong></p>
-                <p class="text-body-secondary">{{ search.text ? 'Try a different search term.' : 'Be the first to share something!' }}</p>
+                <p class="text-body-secondary">{{ search.text ? 'Try a different search term.' : (search.plugins ? 'Nothing uses all of these plugins.' : 'Be the first to share something!') }}</p>
                 <a class="btn btn-lsp" href="{{ path('lsp_upload') }}">{{ ux_icon('lucide:upload') }}&nbsp; Upload</a>
             </div>
         {% endfor %}

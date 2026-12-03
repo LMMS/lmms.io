@@ -760,6 +760,76 @@
   }
 }
 
+/*** Plugin filter: a toggle next to the sort, and a panel under the header ***/
+.lsp-feed-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.lsp-filter-toggle {
+  border: 0;
+  background: var(--lsp-surface-2);
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 7px 12px;
+  border-radius: 10px;
+}
+
+.lsp-filter-toggle .lsp-count {
+  margin-left: 0;
+}
+
+.lsp-plugin-filter {
+  display: grid;
+  gap: 14px;
+  margin: 8px 0 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--lsp-border);
+  border-radius: var(--lsp-radius);
+}
+
+.lsp-plugin-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.lsp-plugin-group legend {
+  margin-bottom: 6px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--lsp-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.lsp-plugin-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.lsp-plugin-option .form-check-input {
+  margin: 0;
+}
+
+.lsp-plugin-option .lsp-count {
+  margin-left: 0;
+}
+
+.lsp-plugin-actions {
+  display: flex;
+  gap: 8px;
+}
+
 .lsp-filter {
   display: flex;
   flex-wrap: wrap;

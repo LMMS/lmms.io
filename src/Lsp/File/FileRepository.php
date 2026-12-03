@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Lsp\File;
 
 use App\Lsp\Comment\Comment;
+use App\Lsp\Plugin\Plugin;
+use App\Lsp\Plugin\PluginCount;
 use App\Lsp\Preview\Image\ImagePreview;
 use App\Lsp\Project\ProjectAnalysis;
 use App\Lsp\Project\ProjectAnalyzer;
@@ -39,7 +41,7 @@ final class FileRepository extends ServiceEntityRepository
     public function search(FileSearch $search, string $category = '', string $subcategory = '', ?User $author = null): FilePage
     {
         $qb = $this->buildBaseQuery();
-        $this->applyFilters($qb, $category, $subcategory, $search->text, $author, $search->inComments);
+        $this->applyFilters($qb, $category, $subcategory, $search->text, $author, $search->inComments, $search->plugins);
 
         $total = (int) (clone $qb)
             ->select('COUNT(p.id)')
@@ -63,6 +65,34 @@ final class FileRepository extends ServiceEntityRepository
             ->getArrayResult();
 
         return new FilePage(array_map($this->summary(...), $rows), $total, $search->page, self::PAGE_SIZE);
+    }
+
+    /**
+     * @return list<PluginCount>
+     */
+    public function countPlugins(FileSearch $search, string $category = '', string $subcategory = '', ?User $author = null): array
+    {
+        $qb = $this->buildBaseQuery()
+            ->select('pl.name, pl.label, pl.kind, COUNT(DISTINCT p.id) AS files')
+            ->join(ProjectAnalysis::class, 'pa', Join::WITH, 'pa.file = p')
+            ->join('pa.plugins', 'pl')
+            ->andWhere('pl.stock = true')
+            ->groupBy('pl.id')
+            ->orderBy('pl.label');
+        $this->applyFilters($qb, $category, $subcategory, $search->text, $author, $search->inComments, $search->plugins);
+
+        $counts = [];
+        foreach ($qb->getQuery()->getArrayResult() as $row) {
+            $counts[$row['name']] = new PluginCount($row['name'], $row['label'], $row['kind'], (int) $row['files']);
+        }
+
+        $missing = array_diff($search->plugins, array_keys($counts));
+        $plugins = $missing === [] ? [] : $this->getEntityManager()->getRepository(Plugin::class)->findBy(['name' => $missing]);
+        foreach ($plugins as $plugin) {
+            $counts[$plugin->getName()] = new PluginCount($plugin->getName(), $plugin->getLabel(), $plugin->getKind(), 0);
+        }
+
+        return array_values($counts);
     }
 
     public function findSummary(int $id): ?FileSummary
@@ -166,6 +196,9 @@ final class FileRepository extends ServiceEntityRepository
             ->leftJoin(ImagePreview::class, 'ip', Join::WITH, 'ip.file = p');
     }
 
+    /**
+     * @param list<string> $plugins
+     */
     private function applyFilters(
         QueryBuilder $qb,
         string $category,
@@ -173,6 +206,7 @@ final class FileRepository extends ServiceEntityRepository
         string $search,
         ?User $author,
         bool $commentSearch,
+        array $plugins,
     ): void {
         if ($category !== '') {
             $qb->andWhere('c.name = :category')
@@ -204,6 +238,14 @@ final class FileRepository extends ServiceEntityRepository
             }
 
             $qb->andWhere($condition)->setParameter('search', '%' . $search . '%');
+        }
+
+        foreach ($plugins as $i => $plugin) {
+            $qb->andWhere(sprintf(
+                'EXISTS (SELECT pa%1$d.id FROM %2$s pa%1$d JOIN pa%1$d.plugins pl%1$d WHERE pa%1$d.file = p AND pl%1$d.name = :plugin%1$d)',
+                $i,
+                ProjectAnalysis::class,
+            ))->setParameter('plugin' . $i, $plugin);
         }
     }
 }

@@ -37,6 +37,18 @@ document.querySelectorAll('.lsp-drop').forEach((zone) => {
 });
 
 /*
+ * Show or hide the section an aria-expanded button controls
+ */
+document.addEventListener('click', (event) => {
+    const button = event.target.closest('button[aria-controls][aria-expanded]');
+    if (button) {
+        const open = button.getAttribute('aria-expanded') !== 'true';
+        button.setAttribute('aria-expanded', String(open));
+        document.getElementById(button.getAttribute('aria-controls')).hidden = !open;
+    }
+});
+
+/*
  * Apply a filter checkbox as soon as it's toggled
  */
 document.addEventListener('change', (event) => {
