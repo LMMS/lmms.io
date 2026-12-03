@@ -160,7 +160,7 @@ final class FileController extends AbstractController
             'file'              => $this->files->findSummary($file->getId()),
             'comments'          => $this->comments->findForFile($file),
             'my_rating'         => $user instanceof User ? $this->ratings->starsBy($file, $user) : 0,
-            'lmms_version'      => $this->projectAnalyses->findForFile($file)?->getLmmsVersion(),
+            'analysis'          => $this->projectAnalyses->findForFile($file),
             'can_edit'          => $this->isGranted(FileVoter::EDIT, $file),
             'can_rate'          => $this->isGranted(FileVoter::RATE, $file),
             'can_delete_author' => $author !== null && $this->isGranted(UserVoter::DELETE, $author),

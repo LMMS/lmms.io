@@ -141,10 +141,6 @@
                 <dd>{{ file.size|lsp_size }}</dd>
                 <dt>{{ ux_icon('lucide:scale', {class: 'icon icon-fw'}) }} License</dt>
                 <dd>{{ file.license }}</dd>
-                {% if lmms_version %}
-                    <dt>{{ ux_icon('lucide:git-branch', {class: 'icon icon-fw'}) }} LMMS</dt>
-                    <dd>{{ lmms_version }}</dd>
-                {% endif %}
                 <dt>{{ ux_icon('lucide:download', {class: 'icon icon-fw'}) }} Downloads</dt>
                 <dd>{{ file.downloads }}</dd>
                 <dt>{{ ux_icon('lucide:star', {class: 'icon icon-fw'}) }} Rating</dt>
@@ -154,6 +150,36 @@
             </dl>
         </section>
     </div>
+    {% if analysis and (analysis.lmmsVersion or analysis.plugins) %}
+        <div class="lsp-box lsp-project">
+            {% if analysis.lmmsVersion %}
+                {% set version = analysis.lmmsVersion|split('-', 2) %}
+                <section class="lsp-project-version" title="Saved with LMMS {{ analysis.lmmsVersion }}">
+                    <h2 class="lsp-panel-title">LMMS</h2>
+                    <span><strong>{{ version[0] }}</strong>{% if version[1] is defined %}<span class="lsp-project-build">-{{ version[1] }}</span>{% endif %}</span>
+                </section>
+            {% endif %}
+            {% for kind, heading in {instrument: ['Instruments', 'lucide:piano'], effect: ['Effects', 'lucide:sliders-vertical']} %}
+                {% set group = analysis.plugins|filter(p => p.kind.value == kind)|sort((a, b) => a.label|lower <=> b.label|lower) %}
+                {% if group %}
+                    <section class="lsp-plugin-group-{{ kind }}">
+                        <h2 class="lsp-panel-title">{{ ux_icon(heading[1]) }} {{ heading[0] }} <span class="lsp-count">{{ group|length }}</span></h2>
+                        <ul class="lsp-plugin-list">
+                            {% for plugin in group %}
+                                <li>
+                                    {% if plugin.stock %}
+                                        <a class="lsp-plugin-chip" href="{{ path('lsp_category', {category: file.category, plugins: plugin.name}) }}" title="More {{ file.category|lower }} using {{ plugin.label }}">{{ plugin.label }}</a>
+                                    {% else %}
+                                        <span class="lsp-plugin-chip lsp-plugin-external" title="Not bundled with LMMS">{{ plugin.label }}</span>
+                                    {% endif %}
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </section>
+                {% endif %}
+            {% endfor %}
+        </div>
+    {% endif %}
 {% endblock %}
 
 {% block foot %}

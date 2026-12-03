@@ -171,6 +171,32 @@ final class BrowseControllerTest extends AbstractLspWebTestCase
         $this->uploads()->delete((string) $zynOnly);
     }
 
+    public function testFilePageListsPlugins(): void
+    {
+        $id = $this->analyzedProject('zynaddsubfx', 'kicker');
+        [$category] = $this->fileCategory($id);
+
+        $crawler = $this->client->request('GET', '/lsp/' . $id);
+
+        self::assertSelectorTextContains('.lsp-project-version', '1.2.2');
+        self::assertSelectorTextContains('.lsp-project section:nth-child(2) .lsp-panel-title', 'Instruments');
+        self::assertCount(2, $crawler->filter('.lsp-project li'));
+        self::assertSelectorExists(sprintf('.lsp-project a[href="/lsp/categories/%s?plugins=kicker"]', rawurlencode($category)));
+
+        $this->uploads()->delete((string) $id);
+    }
+
+    public function testFilePageHidesPluginsWithoutAnalysis(): void
+    {
+        $id = $this->createTestFile();
+
+        $this->client->request('GET', '/lsp/' . $id);
+
+        self::assertSelectorNotExists('.lsp-project');
+
+        $this->deleteTestFile($id);
+    }
+
     public function testHidesPluginFilterWithoutAnalyzedFiles(): void
     {
         $this->client->request('GET', '/lsp/users/lsptest');

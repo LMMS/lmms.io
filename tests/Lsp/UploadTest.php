@@ -99,7 +99,7 @@ final class UploadTest extends AbstractLspWebTestCase
             $this->connection->fetchAssociative('SELECT lmms_version, renderability, render_issues FROM project_analyses WHERE file_id = :id', ['id' => $newId]),
         );
         $this->client->request('GET', $location);
-        self::assertSelectorTextContains('.lsp-facts', '1.2.2');
+        self::assertSelectorTextContains('.lsp-project-version', '1.2.2');
 
         $this->client->request('GET', $detailsUrl);
         self::assertResponseStatusCodeSame(404);
