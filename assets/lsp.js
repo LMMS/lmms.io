@@ -1,24 +1,6 @@
 import './styles/lsp.css';
 
 /*
- * Close the user menu on a click outside of it or on Escape
- */
-const menu = document.querySelector('.lsp-menu');
-if (menu) {
-    document.addEventListener('click', (event) => {
-        if (!menu.contains(event.target)) {
-            menu.open = false;
-        }
-    });
-    document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && menu.open) {
-            menu.open = false;
-            menu.querySelector('summary').focus();
-        }
-    });
-}
-
-/*
  * Show the picked file's name in the upload drop zone
  */
 document.querySelectorAll('.lsp-drop').forEach((zone) => {

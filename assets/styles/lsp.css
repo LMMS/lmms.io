@@ -317,12 +317,8 @@
   padding-block: 0;
 }
 
-/* User menu; a <details> so it opens without JS */
-.lsp-menu {
-  position: relative;
-}
-
-.lsp-menu summary {
+/* User menu; a popover so it opens without JS and closes on an outside click or Escape */
+.lsp-menu-button {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -330,17 +326,15 @@
   padding: 0 10px 0 5px;
   border: 1px solid var(--lsp-border-strong);
   border-radius: var(--lsp-control-radius);
+  background: none;
+  color: inherit;
+  font: inherit;
   font-weight: 500;
-  cursor: pointer;
-  list-style: none;
+  anchor-name: --lsp-menu;
 }
 
-.lsp-menu summary::-webkit-details-marker {
-  display: none;
-}
-
-.lsp-menu summary:hover,
-.lsp-menu[open] summary {
+.lsp-menu-button:hover,
+.lsp-menu:has(:popover-open) .lsp-menu-button {
   background: var(--lsp-surface-2);
 }
 
@@ -350,21 +344,30 @@
   transition: rotate var(--animation-time);
 }
 
-.lsp-menu[open] .lsp-menu-caret {
+.lsp-menu:has(:popover-open) .lsp-menu-caret {
   rotate: 180deg;
 }
 
 .lsp-menu-list {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 6px);
-  z-index: 1000;
+  position-anchor: --lsp-menu;
+  inset: auto;
+  top: anchor(bottom);
+  right: anchor(right);
   min-width: 210px;
+  margin: 6px 0 0;
   padding: 6px;
   border: 1px solid var(--lsp-border);
   border-radius: var(--lsp-radius);
   background: var(--lsp-surface);
+  color: var(--fg);
   box-shadow: 0 10px 30px rgb(0 0 0 / 0.15);
+}
+
+@supports not (anchor-name: --lsp-menu) {
+  .lsp-menu-list {
+    top: calc(var(--lsp-top, 0px) + 60px);
+    right: 16px;
+  }
 }
 
 .lsp-menu-list a,
@@ -1125,7 +1128,6 @@ button.lsp-action-danger:hover {
 }
 
 .lsp-project .lsp-count {
-  margin-left: 0;
   letter-spacing: 0;
 }
 
@@ -1157,13 +1159,6 @@ button.lsp-action-danger:hover {
   font-size: 0.85em;
 }
 
-.lsp-plugin-group-instrument { --kind: var(--lsp-accent); }
-.lsp-plugin-group-effect { --kind: #8b5cf6; }
-
-.lsp-project .lsp-panel-title .icon {
-  color: var(--kind);
-}
-
 .lsp-plugin-list {
   display: flex;
   flex-wrap: wrap;
@@ -1175,17 +1170,17 @@ button.lsp-action-danger:hover {
 
 .lsp-plugin-chip {
   display: inline-block;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--kind) 12%, transparent);
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--lsp-hover);
   color: var(--fg);
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   white-space: nowrap;
-  transition: background-color 0.15s;
+  transition: background-color 0.15s, color 0.15s;
 }
 
 a.lsp-plugin-chip:hover {
-  background: color-mix(in srgb, var(--kind) 24%, transparent);
+  background: color-mix(in srgb, var(--lsp-accent) 18%, transparent);
   color: var(--fg);
   text-decoration: none;
 }

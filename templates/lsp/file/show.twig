@@ -159,11 +159,11 @@
                     <span><strong>{{ version[0] }}</strong>{% if version[1] is defined %}<span class="lsp-project-build">-{{ version[1] }}</span>{% endif %}</span>
                 </section>
             {% endif %}
-            {% for kind, heading in {instrument: ['Instruments', 'lucide:piano'], effect: ['Effects', 'lucide:sliders-vertical']} %}
+            {% for kind, heading in {instrument: 'Instruments', effect: 'Effects'} %}
                 {% set group = analysis.plugins|filter(p => p.kind.value == kind)|sort((a, b) => a.label|lower <=> b.label|lower) %}
                 {% if group %}
                     <section class="lsp-plugin-group-{{ kind }}">
-                        <h2 class="lsp-panel-title">{{ ux_icon(heading[1]) }} {{ heading[0] }} <span class="lsp-count">{{ group|length }}</span></h2>
+                        <h2 class="lsp-panel-title">{{ heading }} <span class="lsp-count">{{ group|length }}</span></h2>
                         <ul class="lsp-plugin-list">
                             {% for plugin in group %}
                                 <li>

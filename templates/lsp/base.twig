@@ -23,13 +23,13 @@
         <div class="lsp-bar-actions">
             {% if app.user %}
                 <a class="btn btn-lsp" href="{{ path('lsp_upload') }}">{{ ux_icon('lucide:plus') }}<span class="d-none d-sm-inline">&nbsp;Upload</span></a>
-                <details class="lsp-menu">
-                    <summary aria-label="Account menu">
+                <div class="lsp-menu">
+                    <button type="button" class="lsp-menu-button" popovertarget="lsp-menu-list" aria-label="Account menu">
                         {{ ux_icon('lucide:user', {class: 'icon text-body-secondary'}) }}
                         <span class="lsp-menu-name">{{ app.user.userIdentifier }}</span>
                         {{ ux_icon('lucide:chevron-down', {class: 'icon lsp-menu-caret'}) }}
-                    </summary>
-                    <div class="lsp-menu-list">
+                    </button>
+                    <div class="lsp-menu-list" id="lsp-menu-list" popover>
                         <div class="lsp-menu-head">
                             Signed in as <strong>{{ app.user.userIdentifier }}</strong>
                             {% if is_granted('ROLE_ADMIN') %}<span class="lsp-menu-role">{{ ux_icon('lucide:shield') }} Admin</span>{% endif %}
@@ -42,7 +42,7 @@
                             <button type="submit">{{ ux_icon('lucide:log-out', {class: 'icon icon-fw'}) }} Log out</button>
                         </form>
                     </div>
-                </details>
+                </div>
             {% else %}
                 <a class="btn btn-lsp-ghost" href="{{ path('lsp_login') }}">Log in</a>
                 <a class="btn btn-lsp" href="{{ path('lsp_register') }}">Sign up</a>
