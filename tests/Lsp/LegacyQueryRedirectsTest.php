@@ -9,9 +9,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 final class LegacyQueryRedirectsTest extends AbstractLspWebTestCase
 {
     #[DataProvider('legacyRedirectProvider')]
-    public function testLegacyQueryRedirects(array $query, string $expectedTarget): void
+    public function testLegacyQueryRedirects(array $query, string $expectedTarget, string $path = '/lsp'): void
     {
-        $this->client->request('GET', '/lsp', $query);
+        $this->client->request('GET', $path, $query);
 
         self::assertResponseRedirects($expectedTarget, 301);
     }
@@ -26,7 +26,21 @@ final class LegacyQueryRedirectsTest extends AbstractLspWebTestCase
             'search category'    => [['search' => 'beat', 'category' => 'Samples'], '/lsp/categories/Samples?search=beat'],
             'browse user'        => [['action' => 'browse', 'user' => 'someone', 'page' => '2'], '/lsp/users/someone?page=2'],
             'browse'             => [['action' => 'browse', 'sort' => 'downloads'], '/lsp?sort=downloads'],
+            'file only'          => [['file' => '5057'], '/lsp/5057'],
+            'content=update'     => [['content' => 'update', 'file' => '7', 'page' => '1'], '/lsp/7'],
+            'content=delete'     => [['content' => 'delete', 'file' => '9', 'sort' => 'rating'], '/lsp/9'],
+            'mangled amp;file'   => [['action' => 'show', 'amp;file' => '9603', 'page' => '652'], '/lsp?page=652'],
+            'stray parameter'    => [['sort' => 'rating', 'foo' => 'bar'], '/lsp?sort=rating'],
+            'stray on category'  => [['page' => '3', 'file' => 'x'], '/lsp/categories/Projects?page=3', '/lsp/categories/Projects'],
+            'stray on user'      => [['sort' => 'rating', 'content' => 'update'], '/lsp/users/someone?sort=rating', '/lsp/users/someone'],
         ];
+    }
+
+    public function testCleanFeedIsNotRedirected(): void
+    {
+        $this->client->request('GET', '/lsp', ['sort' => 'rating', 'page' => '1']);
+
+        self::assertResponseIsSuccessful();
     }
 
     public function testIndexPhpRedirectsInOneHop(): void
