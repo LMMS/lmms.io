@@ -15,7 +15,7 @@ final readonly class LegacyQueryRedirects implements EventSubscriberInterface
 {
     private const ROUTES = ['lsp_index', 'lsp_legacy_index_php', 'lsp_legacy_download_file_php'];
     private const FEED_ROUTES = ['lsp_index', 'lsp_category', 'lsp_user'];
-    private const FEED_PARAMETERS = ['search', 'q', 'sort', 'order', 'page', 'commentsearch'];
+    private const FEED_PARAMETERS = ['search', 'q', 'sort', 'order', 'page', 'commentsearch', 'plugins', 'license'];
 
     public function __construct(
         private UrlGeneratorInterface $urls,
