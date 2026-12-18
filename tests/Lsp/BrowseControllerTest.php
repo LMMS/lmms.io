@@ -144,7 +144,7 @@ final class BrowseControllerTest extends AbstractLspWebTestCase
         $zynOnly = $this->analyzedProject('zynaddsubfx');
 
         $crawler = $this->client->request('GET', '/lsp/users/lsptest');
-        self::assertSelectorExists('#plugin-filter[hidden]');
+        self::assertSelectorExists('#filters[hidden]');
         self::assertSelectorExists('.lsp-filter-toggle[aria-expanded="false"]');
         self::assertSame('2', $crawler->filter('input[value=zynaddsubfx]')->closest('label')->filter('.lsp-count')->text());
         self::assertSame('1', $crawler->filter('input[value=kicker]')->closest('label')->filter('.lsp-count')->text());
@@ -152,7 +152,7 @@ final class BrowseControllerTest extends AbstractLspWebTestCase
         $this->client->request('GET', '/lsp/users/lsptest?plugins[]=zynaddsubfx&plugins[]=kicker');
         self::assertSelectorExists(sprintf('a[href="/lsp/%d"]', $zynAndKicker));
         self::assertSelectorNotExists(sprintf('a[href="/lsp/%d"]', $zynOnly));
-        self::assertSelectorExists('#plugin-filter:not([hidden]) input[value=kicker][checked]');
+        self::assertSelectorExists('#filters:not([hidden]) input[value=kicker][checked]');
         self::assertSelectorTextContains('.lsp-filter-toggle .lsp-count', '2');
 
         $crawler = $this->client->request('GET', '/lsp/users/lsptest?plugins=kicker');
@@ -201,8 +201,69 @@ final class BrowseControllerTest extends AbstractLspWebTestCase
     {
         $this->client->request('GET', '/lsp/users/lsptest');
 
-        self::assertSelectorNotExists('.lsp-filter-toggle');
-        self::assertSelectorNotExists('#plugin-filter');
+        self::assertSelectorExists('#filters select[name=license]');
+        self::assertSelectorNotExists('#filters input[name="plugins[]"]');
+    }
+
+    public function testFiltersByLicense(): void
+    {
+        $bsd = $this->createTestFile();
+        $cc0 = $this->createTestFile();
+        $this->setLicense($bsd, 'BSD');
+        $this->setLicense($cc0, 'No Rights Reserved (CC0)');
+
+        $crawler = $this->client->request('GET', '/lsp/users/lsptest');
+        self::assertSelectorExists('#filters[hidden]');
+        self::assertSame('BSD (1)', $crawler->filter('#filters option[value=BSD]')->text());
+
+        $crawler = $this->client->request('GET', '/lsp/users/lsptest?license=BSD');
+        self::assertSelectorExists(sprintf('a[href="/lsp/%d"]', $bsd));
+        self::assertSelectorNotExists(sprintf('a[href="/lsp/%d"]', $cc0));
+        self::assertSelectorExists('#filters:not([hidden]) option[value=BSD][selected]');
+        self::assertSelectorTextContains('.lsp-filter-toggle .lsp-count', '1');
+        self::assertSame('No Rights Reserved (CC0) (1)', $crawler->filter('#filters option[value="No Rights Reserved (CC0)"]')->text());
+
+        $this->client->request('GET', '/lsp/users/lsptest?license=Artistic+License+2.0');
+        self::assertSelectorTextContains('.lsp-empty', 'Nothing here under this license.');
+        self::assertSelectorExists('#filters option[value="Artistic License 2.0"][selected]');
+
+        $this->deleteTestFile($bsd);
+        $this->deleteTestFile($cc0);
+    }
+
+    public function testSortsByTotalDownloadsInEitherOrder(): void
+    {
+        $few = $this->createTestFile();
+        $many = $this->createTestFile();
+        $this->connection->executeStatement('UPDATE files SET downloads = 3 WHERE id = :id', ['id' => $few]);
+        $this->connection->executeStatement('UPDATE files SET downloads = 30 WHERE id = :id', ['id' => $many]);
+
+        $this->assertListedInOrder('/lsp/users/lsptest?sort=total_downloads', $many, $few);
+        self::assertSelectorExists('.lsp-sort-link.active[href="/lsp/users/lsptest?sort=total_downloads&order=asc"]');
+
+        $this->assertListedInOrder('/lsp/users/lsptest?sort=total_downloads&order=asc', $few, $many);
+        self::assertSelectorExists('.lsp-sort-link.active[href="/lsp/users/lsptest?sort=total_downloads"]');
+        self::assertSelectorExists('.lsp-sort-link[href="/lsp/users/lsptest?sort=date"]');
+
+        $this->deleteTestFile($few);
+        $this->deleteTestFile($many);
+    }
+
+    private function assertListedInOrder(string $url, int $first, int $second): void
+    {
+        $ids = $this->client->request('GET', $url)
+            ->filter('.lsp-feed a.stretched-link')
+            ->each(static fn ($link) => (int) basename($link->attr('href')));
+
+        self::assertLessThan(array_search($second, $ids, true), array_search($first, $ids, true));
+    }
+
+    private function setLicense(int $fileId, string $license): void
+    {
+        $this->connection->executeStatement(
+            'UPDATE files SET license_id = (SELECT id FROM licenses WHERE name = :license) WHERE id = :id',
+            ['license' => $license, 'id' => $fileId],
+        );
     }
 
     private function analyzedProject(string ...$instruments): int

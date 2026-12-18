@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Lsp\File;
 
 use App\Lsp\Comment\Comment;
+use App\Lsp\License\LicenseCount;
 use App\Lsp\Plugin\Plugin;
 use App\Lsp\Plugin\PluginCount;
 use App\Lsp\Preview\Image\ImagePreview;
@@ -41,7 +42,7 @@ final class FileRepository extends ServiceEntityRepository
     public function search(FileSearch $search, string $category = '', string $subcategory = '', ?User $author = null): FilePage
     {
         $qb = $this->buildBaseQuery();
-        $this->applyFilters($qb, $category, $subcategory, $search->text, $author, $search->inComments, $search->plugins);
+        $this->applyFilters($qb, $search, $category, $subcategory, $author);
 
         $total = (int) (clone $qb)
             ->select('COUNT(p.id)')
@@ -51,11 +52,12 @@ final class FileRepository extends ServiceEntityRepository
         $qb->select(self::SUMMARY_SELECT);
 
         match ($search->sort) {
-            'downloads' => $qb
+            'downloads'       => $qb
                 ->addSelect('p.downloads * p.downloads / (UNIX_TIMESTAMP(CURRENT_TIMESTAMP()) - UNIX_TIMESTAMP(p.createdAt)) AS HIDDEN popularity')
                 ->orderBy('popularity', $search->order),
-            'rating'    => $qb->orderBy('rating', $search->order)->addOrderBy('ratingCount', $search->order),
-            default     => $qb->orderBy('p.createdAt', $search->order),
+            'total_downloads' => $qb->orderBy('p.downloads', $search->order),
+            'rating'          => $qb->orderBy('rating', $search->order)->addOrderBy('ratingCount', $search->order),
+            default           => $qb->orderBy('p.createdAt', $search->order),
         };
 
         $rows = $qb
@@ -79,7 +81,7 @@ final class FileRepository extends ServiceEntityRepository
             ->andWhere('pl.stock = true')
             ->groupBy('pl.id')
             ->orderBy('pl.label');
-        $this->applyFilters($qb, $category, $subcategory, $search->text, $author, $search->inComments, $search->plugins);
+        $this->applyFilters($qb, $search, $category, $subcategory, $author);
 
         $counts = [];
         foreach ($qb->getQuery()->getArrayResult() as $row) {
@@ -93,6 +95,23 @@ final class FileRepository extends ServiceEntityRepository
         }
 
         return array_values($counts);
+    }
+
+    /**
+     * @return list<LicenseCount>
+     */
+    public function countLicenses(FileSearch $search, string $category = '', string $subcategory = '', ?User $author = null): array
+    {
+        $qb = $this->buildBaseQuery()
+            ->select('l.name, COUNT(p.id) AS files')
+            ->groupBy('l.id')
+            ->orderBy('l.name');
+        $this->applyFilters($qb, $search->withoutLicense(), $category, $subcategory, $author);
+
+        return array_map(
+            static fn (array $row) => new LicenseCount($row['name'], (int) $row['files']),
+            $qb->getQuery()->getArrayResult(),
+        );
     }
 
     public function findSummary(int $id): ?FileSummary
@@ -196,18 +215,8 @@ final class FileRepository extends ServiceEntityRepository
             ->leftJoin(ImagePreview::class, 'ip', Join::WITH, 'ip.file = p');
     }
 
-    /**
-     * @param list<string> $plugins
-     */
-    private function applyFilters(
-        QueryBuilder $qb,
-        string $category,
-        string $subcategory,
-        string $search,
-        ?User $author,
-        bool $commentSearch,
-        array $plugins,
-    ): void {
+    private function applyFilters(QueryBuilder $qb, FileSearch $search, string $category, string $subcategory, ?User $author): void
+    {
         if ($category !== '') {
             $qb->andWhere('c.name = :category')
                ->setParameter('category', $category);
@@ -223,24 +232,29 @@ final class FileRepository extends ServiceEntityRepository
                ->setParameter('author', $author);
         }
 
-        if ($search !== '') {
+        if ($search->text !== '') {
             $condition = $qb->expr()->orX(
                 'p.filename LIKE :search',
                 'u.login LIKE :search',
                 'u.realname LIKE :search',
             );
 
-            if ($commentSearch) {
+            if ($search->inComments) {
                 $condition->add($qb->expr()->in(
                     'p.id',
                     'SELECT IDENTITY(sc.file) FROM ' . Comment::class . ' sc WHERE sc.text LIKE :search AND sc.user IS NOT NULL',
                 ));
             }
 
-            $qb->andWhere($condition)->setParameter('search', '%' . $search . '%');
+            $qb->andWhere($condition)->setParameter('search', '%' . $search->text . '%');
         }
 
-        foreach ($plugins as $i => $plugin) {
+        if ($search->license !== '') {
+            $qb->andWhere('l.name = :license')
+               ->setParameter('license', $search->license);
+        }
+
+        foreach ($search->plugins as $i => $plugin) {
             $qb->andWhere(sprintf(
                 'EXISTS (SELECT pa%1$d.id FROM %2$s pa%1$d JOIN pa%1$d.plugins pl%1$d WHERE pa%1$d.file = p AND pl%1$d.name = :plugin%1$d)',
                 $i,

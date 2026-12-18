@@ -784,7 +784,7 @@
   margin-left: 0;
 }
 
-.lsp-plugin-filter {
+.lsp-filter-panel {
   display: grid;
   gap: 14px;
   margin: 8px 0 16px;
@@ -818,6 +818,11 @@
   font-size: 0.9rem;
   font-weight: 400;
   white-space: nowrap;
+}
+
+.lsp-license-select {
+  width: auto;
+  max-width: 100%;
 }
 
 .lsp-plugin-option .form-check-input {

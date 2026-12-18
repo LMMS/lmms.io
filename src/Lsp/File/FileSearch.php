@@ -8,6 +8,8 @@ use Symfony\Component\HttpFoundation\InputBag;
 
 final readonly class FileSearch
 {
+    public const SORTS = ['date', 'downloads', 'total_downloads', 'rating'];
+
     private const MAX_PLUGINS = 10;
 
     /**
@@ -20,6 +22,7 @@ final readonly class FileSearch
         public int $page = 0,
         public bool $inComments = false,
         public array $plugins = [],
+        public string $license = '',
     ) {}
 
     public static function fromQuery(InputBag $query): self
@@ -28,12 +31,18 @@ final readonly class FileSearch
 
         return new self(
             text:       $query->getString('search') ?: $query->getString('q'),
-            sort:       in_array($sort, ['downloads', 'rating'], true) ? $sort : 'date',
+            sort:       in_array($sort, self::SORTS, true) ? $sort : 'date',
             order:      strtoupper($query->getString('order')) === 'ASC' ? 'ASC' : 'DESC',
             page:       max(0, $query->getInt('page')),
             inComments: $query->getBoolean('commentsearch'),
             plugins:    self::plugins($query->all()['plugins'] ?? []),
+            license:    mb_substr(trim($query->getString('license')), 0, 255),
         );
+    }
+
+    public function withoutLicense(): self
+    {
+        return new self(...[...get_object_vars($this), 'license' => '']);
     }
 
     /**

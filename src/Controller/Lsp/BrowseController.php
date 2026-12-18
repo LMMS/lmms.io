@@ -50,6 +50,7 @@ final class BrowseController extends AbstractController
             'can_delete_author' => $author !== null && $this->isGranted(UserVoter::DELETE, $author),
             'page'              => $this->files->search($search, $category, $subcategory, $author),
             'plugin_counts'     => $this->files->countPlugins($search, $category, $subcategory, $author),
+            'license_counts'    => $this->files->countLicenses($search, $category, $subcategory, $author),
         ]);
     }
 }
